@@ -46,3 +46,13 @@ window.addEventListener("resize", function () {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.render(scene, camera);
 });
+navigator.geolocation.getCurrentPosition(function (position) {
+    marqueur.position.copy(latLonToXYZ(
+        position.coords.latitude,
+        position.coords.longitude
+    ));
+    renderer.render(scene, camera);
+    console.log("Position GPS obtenue");
+}, function (erreur) {
+    console.warn("GPS indisponible :", erreur.message);
+});
