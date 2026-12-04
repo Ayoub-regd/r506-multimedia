@@ -99,9 +99,9 @@ function afficherPays(pays, secours = false) {
 }
 
 const cleAPI = "rc_live_27e70ff00a254d77b223ffb23c36d9f5";
-const url = "https://api.restcountries.com/countries/v5?region=Europe&limit=100&response_fields=names.common,coordinates.lat,coordinates.lng,flag.url_png";
+const url = "https://api.restcountries.com/countries/v5?region=Europe&limit=100&response_fields=names.common,coordinates.lat,coordinates.lng,flag.url_png&api-key=" + encodeURIComponent(cleAPI);
 
-fetch(url, { headers: { Authorization: "Bearer " + cleAPI } })
+fetch(url)
     .then(function (reponse) {
         if (!reponse.ok) throw new Error("HTTP " + reponse.status);
         return reponse.json();
