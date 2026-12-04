@@ -35,8 +35,7 @@ const marqueur = new THREE.Mesh(
     new THREE.SphereGeometry(0.035, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xff0000 })
 );
-marqueur.position.copy(latLonToXYZ(43.7, 7.26));
-scene.add(marqueur);
+
 
 renderer.render(scene, camera);
 
@@ -51,6 +50,7 @@ navigator.geolocation.getCurrentPosition(function (position) {
         position.coords.latitude,
         position.coords.longitude
     ));
+    scene.add(marqueur);
     renderer.render(scene, camera);
     console.log("Position GPS obtenue");
 }, function (erreur) {
