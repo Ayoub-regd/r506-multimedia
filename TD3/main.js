@@ -10,7 +10,6 @@ camera.lookAt(0, 0, 0);
 const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
-
 scene.add(new THREE.AmbientLight(0xffffff, 2));
 
 const loader = new THREE.TextureLoader();
@@ -21,13 +20,13 @@ const terre = new THREE.Mesh(
 );
 scene.add(terre);
 
-function latLonToXYZ(lat, lon, r = 1.04) {
+function latLonToXYZ(lat, lon, rayon = 1.04) {
     const a = THREE.MathUtils.degToRad(lat);
     const b = THREE.MathUtils.degToRad(lon);
     return new THREE.Vector3(
-        r * Math.cos(a) * Math.cos(b),
-        r * Math.sin(a),
-        -r * Math.cos(a) * Math.sin(b)
+        rayon * Math.cos(a) * Math.cos(b),
+        rayon * Math.sin(a),
+        -rayon * Math.cos(a) * Math.sin(b)
     );
 }
 
@@ -35,7 +34,6 @@ const marqueur = new THREE.Mesh(
     new THREE.SphereGeometry(0.035, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xff0000 })
 );
-
 navigator.geolocation.getCurrentPosition(function (position) {
     marqueur.position.copy(latLonToXYZ(
         position.coords.latitude, position.coords.longitude
@@ -52,34 +50,7 @@ info.style.cssText = "position:fixed;top:12px;left:12px;color:white;font:14px Ar
 info.textContent = "Chargement des pays...";
 document.body.appendChild(info);
 
-const noms = [
-    "France", "Germany", "Spain", "Italy", "Portugal",
-    "United Kingdom", "Sweden", "Greece", "Poland", "Netherlands"
-];
-
-function afficherPays(pays, secours = false) {
-    let nombre = 0;
-    for (const paysCourant of pays) {
-        if (!noms.includes(paysCourant.names?.common)) continue;
-        const coord = paysCourant.coordinates;
-        const image = paysCourant.flag?.url_png;
-        if (!coord || !Number.isFinite(coord.lat) || !Number.isFinite(coord.lng) || !image) continue;
-
-        const matiere = new THREE.SpriteMaterial({
-            map: loader.load(image, () => renderer.render(scene, camera))
-        });
-        const drapeau = new THREE.Sprite(matiere);
-        drapeau.position.copy(latLonToXYZ(coord.lat, coord.lng, 1.10));
-        drapeau.scale.set(0.13, 0.085, 1);
-        scene.add(drapeau);
-        nombre++;
-    }
-    info.textContent = nombre + " drapeaux" + (secours ? " (donnees locales de secours)" : " (REST Countries)");
-    console.log("Drapeaux places :", nombre);
-    renderer.render(scene, camera);
-}
-
-// Valeurs de secours : centres approximatifs de limites geographiques.
+// Positions de secours si l'API ne répond pas.
 const paysSecours = [
     ["France", 46.23, 2.21, "fr"],
     ["Germany", 51.17, 10.45, "de"],
@@ -91,13 +62,41 @@ const paysSecours = [
     ["Greece", 38.28, 23.81, "gr"],
     ["Poland", 51.92, 19.14, "pl"],
     ["Netherlands", 52.13, 5.30, "nl"]
-].map(function (p) {
-    return {
-        names: { common: p[0] },
-        coordinates: { lat: p[1], lng: p[2] },
-        flag: { url_png: "https://flags.restcountries.com/v5/w160/" + p[3] + ".png" }
-    };
-});
+];
+
+const codes = Object.fromEntries(paysSecours.map(p => [p[0], p[3]]));
+
+function afficherPays(pays, secours = false) {
+    let nombre = 0;
+    for (const paysCourant of pays) {
+        const nom = paysCourant.names?.common;
+        const coord = paysCourant.coordinates;
+        if (!codes[nom] || !coord || !Number.isFinite(coord.lat) || !Number.isFinite(coord.lng)) continue;
+
+        const fichierLocal = "drapeaux/" + codes[nom] + ".svg";
+        const drapeau = new THREE.Sprite(new THREE.SpriteMaterial());
+        drapeau.position.copy(latLonToXYZ(coord.lat, coord.lng, 1.10));
+        drapeau.scale.set(0.13, 0.085, 1);
+        scene.add(drapeau);
+
+        function chargerImage(url) {
+            drapeau.material.map = loader.load(url, function () {
+                drapeau.material.needsUpdate = true;
+                renderer.render(scene, camera);
+            }, undefined, function () {
+                if (url !== fichierLocal) chargerImage(fichierLocal);
+                else console.warn("Drapeau indisponible :", nom);
+            });
+            drapeau.material.needsUpdate = true;
+        }
+
+        chargerImage(paysCourant.flag?.url_png || fichierLocal);
+        nombre++;
+    }
+    info.textContent = nombre + " drapeaux" + (secours ? " (positions de secours)" : " (REST Countries)");
+    renderer.render(scene, camera);
+    console.log("Drapeaux places :", nombre);
+}
 
 const cleAPI = "rc_live_27e70ff00a254d77b223ffb23c36d9f5";
 const url = "https://api.restcountries.com/countries/v5?region=Europe&limit=100&response_fields=names.common,coordinates.lat,coordinates.lng,flag.url_png";
@@ -109,15 +108,19 @@ fetch(url, { headers: { Authorization: "Bearer " + cleAPI } })
     })
     .then(function (json) {
         if (!Array.isArray(json.data?.objects)) throw new Error("Reponse API invalide");
-        afficherPays(json.data.objects);
+        const selection = json.data.objects.filter(p => codes[p.names?.common]);
+        if (!selection.length) throw new Error("Aucun pays correspondant");
+        afficherPays(selection);
     })
     .catch(function (erreur) {
         console.warn("REST Countries indisponible :", erreur.message);
-        afficherPays(paysSecours, true);
+        afficherPays(paysSecours.map(p => ({
+            names: { common: p[0] },
+            coordinates: { lat: p[1], lng: p[2] }
+        })), true);
     });
 
 renderer.render(scene, camera);
-
 window.addEventListener("resize", function () {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
