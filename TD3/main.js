@@ -50,21 +50,11 @@ info.style.cssText = "position:fixed;top:12px;left:12px;color:white;font:14px Ar
 info.textContent = "Chargement des pays...";
 document.body.appendChild(info);
 
-// Positions de secours si l'API ne répond pas.
-const paysSecours = [
-    ["France", 46.23, 2.21, "fr"],
-    ["Germany", 51.17, 10.45, "de"],
-    ["Spain", 39.90, -2.49, "es"],
-    ["Italy", 41.87, 12.56, "it"],
-    ["Portugal", 39.56, -7.84, "pt"],
-    ["United Kingdom", 54.63, -3.43, "gb"],
-    ["Sweden", 62.20, 17.64, "se"],
-    ["Greece", 38.28, 23.81, "gr"],
-    ["Poland", 51.92, 19.14, "pl"],
-    ["Netherlands", 52.13, 5.30, "nl"]
-];
-
-const codes = Object.fromEntries(paysSecours.map(p => [p[0], p[3]]));
+const codes = {
+    France: "fr", Germany: "de", Spain: "es", Italy: "it",
+    Portugal: "pt", "United Kingdom": "gb", Sweden: "se",
+    Greece: "gr", Poland: "pl", Netherlands: "nl"
+};
 
 function afficherPays(pays, secours = false) {
     let nombre = 0;
@@ -93,7 +83,7 @@ function afficherPays(pays, secours = false) {
         chargerImage(paysCourant.flag?.url_png || fichierLocal);
         nombre++;
     }
-    info.textContent = nombre + " drapeaux" + (secours ? " (positions de secours)" : " (REST Countries)");
+    info.textContent = nombre + " drapeaux" + (secours ? " (REST Countries enregistre)" : " (REST Countries en direct)");
     renderer.render(scene, camera);
     console.log("Drapeaux places :", nombre);
 }
@@ -114,10 +104,16 @@ fetch(url)
     })
     .catch(function (erreur) {
         console.warn("REST Countries indisponible :", erreur.message);
-        afficherPays(paysSecours.map(p => ({
-            names: { common: p[0] },
-            coordinates: { lat: p[1], lng: p[2] }
-        })), true);
+        fetch("pays.json")
+            .then(function (reponse) {
+                if (!reponse.ok) throw new Error("Fichier pays.json indisponible");
+                return reponse.json();
+            })
+            .then(function (pays) { afficherPays(pays, true); })
+            .catch(function (erreur) {
+                info.textContent = "Pays indisponibles";
+                console.error(erreur);
+            });
     });
 
 renderer.render(scene, camera);

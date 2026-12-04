@@ -1,0 +1,122 @@
+[
+  {
+    "names": {
+      "common": "France"
+    },
+    "coordinates": {
+      "lat": 46,
+      "lng": 2
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/fr.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Germany"
+    },
+    "coordinates": {
+      "lat": 51,
+      "lng": 9
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/de.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Greece"
+    },
+    "coordinates": {
+      "lat": 39,
+      "lng": 22
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/gr.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Italy"
+    },
+    "coordinates": {
+      "lat": 42.83333333,
+      "lng": 12.83333333
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/it.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Netherlands"
+    },
+    "coordinates": {
+      "lat": 52.5,
+      "lng": 5.75
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/nl.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Poland"
+    },
+    "coordinates": {
+      "lat": 52,
+      "lng": 20
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/pl.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Portugal"
+    },
+    "coordinates": {
+      "lat": 39.5,
+      "lng": -8
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/pt.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Spain"
+    },
+    "coordinates": {
+      "lat": 40,
+      "lng": -4
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/es.png"
+    }
+  },
+  {
+    "names": {
+      "common": "Sweden"
+    },
+    "coordinates": {
+      "lat": 62,
+      "lng": 15
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/se.png"
+    }
+  },
+  {
+    "names": {
+      "common": "United Kingdom"
+    },
+    "coordinates": {
+      "lat": 54,
+      "lng": -2
+    },
+    "flag": {
+      "url_png": "https://flags.restcountries.com/v5/w640/gb.png"
+    }
+  }
+]
