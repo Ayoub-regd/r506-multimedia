@@ -11,9 +11,11 @@ Enseignant : Christophe Vestri
 - [TD1 - Géolocalisation et cartographie](https://ayoub-regd.github.io/r506-multimedia/TD1/exercice1/) (exercices 1 et 2)
 - [TD2 - Three.js](https://ayoub-regd.github.io/r506-multimedia/TD2/)
 - [TD3 - Géolocalisation et Terre 3D](https://ayoub-regd.github.io/r506-multimedia/TD3/)
-- TD4 - À venir
+- [TD4 - Réalité augmentée](https://ayoub-regd.github.io/r506-multimedia/TD4/)
 
 Le TD3 comprend un globe terrestre texturé, une position GPS et des marqueurs de pays avec leurs drapeaux. Consultez [le README du TD3](TD3/README.md) pour les détails techniques et les limitations.
+
+Le TD4 reprend le script Babylon.js du professeur : caméra arrière, orientation, cinq modèles 3D, interaction robot/renard et récupération de la position GPS à partir du TD1. Voir [le README du TD4](TD4/README.md).
 
 ## Publication
 
