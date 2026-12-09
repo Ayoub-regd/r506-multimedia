@@ -2,12 +2,14 @@
 
 Travail réalisé à partir du script Babylon.js fourni par Christophe Vestri pour R506 (2026-2027).
 
+- [Énoncé officiel du TD4](https://github.com/vestri/initiation-multimedia/blob/main/TD4/Sensibilisation-multimedia-2026-2027-TD4.pdf)
 - [Script source du professeur](https://github.com/vestri/initiation-multimedia/blob/main/TD4/index.html)
 - [Tester le TD4](https://ayoub-regd.github.io/r506-multimedia/TD4/)
 
 ## Évolutions
 
 - Le flux de la caméra arrière et l'orientation absolue du téléphone sont conservés.
+- Récupération ponctuelle de la position GPS avec `getCurrentPosition()`, reprise du TD1 (exercice 1) : latitude, longitude et précision affichées en haut à gauche.
 - Le cube nord est remplacé par le modèle `../TD2/robot.glb`.
 - Un appui sur le robot affiche le renard ; un appui sur le renard fait revenir le robot. Les deux modèles conservent le même emplacement.
 - Est : canard 3D (`duck.glb`).
@@ -18,7 +20,15 @@ Travail réalisé à partir du script Babylon.js fourni par Christophe Vestri po
 
 ## Test sur téléphone
 
-Autoriser la caméra et les capteurs de mouvement. Tourner vers le cap affiché proche de 0°, puis toucher successivement le robot et le renard. Tourner ensuite dans les autres directions pour vérifier les trois nouveaux modèles.
+Autoriser la caméra, les capteurs de mouvement et la localisation dans le navigateur. Activer également la localisation dans les paramètres du téléphone. Tourner vers le cap proche de 0°, puis toucher le robot et le renard. Tourner ensuite dans les autres directions pour retrouver le canard, le casque et le camion.
+
+## Validation du 9 décembre 2026
+
+- Les cinq modèles ont été observés sur smartphone ; l'interaction robot/renard a été validée lors des essais précédents.
+- Le GPS a été ajouté dans le commit `fe1ac55`. Après activation de la localisation du téléphone, la latitude, la longitude et une précision de 26,4 m ont été affichées en même temps que la caméra, le cap et le casque.
+- En cas de refus de localisation, un message s'affiche sans interrompre la scène 3D.
+- Les coordonnées sont récupérées une fois à l'ouverture de la page. Les modèles restent positionnés selon des directions fixes : ils ne sont pas ancrés à des coordonnées GPS.
+- Le code Babylon.js est conservé. D'après la précision orale du professeur rapportée en cours, les essais de Three.js ou LocAR.js et l'ancrage GPS constituent des pistes facultatives.
 
 ## Crédits du renard
 
