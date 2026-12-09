@@ -1,17 +1,29 @@
-# TD1 — Géolocalisation et cartographie
+# TD1 - Géolocalisation et cartographie
 
-**Énoncé à lire avant de coder :** [PDF officiel du professeur](https://github.com/vestri/initiation-multimedia/blob/main/TD1/Sensibilisation-multimedia-2026-2027-TD1.pdf)
+[Énoncé officiel du professeur](https://github.com/vestri/initiation-multimedia/blob/main/TD1/Sensibilisation-multimedia-2026-2027-TD1.pdf)
 
-## Exercice 1
+## Exercice 1 - Géolocalisation
 
-Fichier de travail : `exercice1/index.html`
+Fichier : `exercice1/index.html`
 
-**Mon analyse des consignes :** à compléter personnellement.
+- Position ponctuelle avec `getCurrentPosition()`.
+- Suivi de position avec `watchPosition()` et arrêt avec `clearWatch()`.
+- Affichage de la latitude, longitude, altitude, précision, vitesse et date.
+- Gestion des erreurs de géolocalisation.
 
-## Exercice 2
+La récupération de position avec `getCurrentPosition()` est réutilisée dans le TD4.
 
-Fichier de travail : `exercice2/index.html`
+[Tester l'exercice 1](https://ayoub-regd.github.io/r506-multimedia/TD1/exercice1/)
 
-**Mon analyse des consignes :** à compléter personnellement.
+## Exercice 2 - Carte interactive
 
-> Les fichiers HTML fournis sont volontairement vides sur le plan fonctionnel. Tu écris toi-même les scripts et les fonctionnalités demandées.
+Fichier : `exercice2/index.html`
+
+- Carte Leaflet avec OpenStreetMap et un fond alternatif CARTO.
+- Position personnelle, marqueur et cercle de précision.
+- Marqueurs de Nice et Marseille, segment et distance à vol d'oiseau.
+- Triangle des Bermudes, contour de Nice en GeoJSON et itinéraire routier OSRM.
+
+[Tester l'exercice 2](https://ayoub-regd.github.io/r506-multimedia/TD1/exercice2/)
+
+Autoriser la localisation du navigateur pour les fonctions GPS. Les cartes et les données distantes nécessitent une connexion Internet.
