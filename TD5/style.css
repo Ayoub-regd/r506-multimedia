@@ -7,6 +7,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.6rem, 5vw, 2.7rem); line-height: 1.15; letter-spacing: -.045em; }
 header p { color: #355a57; }
+.lien-monument { display: inline-flex; min-height: 44px; align-items: center; padding: .45rem .7rem; border: 1px solid var(--trait); border-radius: .55rem; background: white; color: var(--accent); font-weight: 650; }
 .mode { background: white; border-radius: 2rem; padding: .35rem .7rem; font-size: .85rem; }
 .mode.simulation { background: #ffe09f; color: #543400; }
 .navigation { display: grid; grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr); gap: 1rem; }
@@ -27,6 +28,9 @@ input[type="search"] { flex: 1; min-width: 0; }
 #resultats { padding: 0; margin: 0; list-style: none; display: grid; gap: .35rem; }
 #resultats button { width: 100%; text-align: left; }
 #note-voix { color: #355a57; font-size: .82rem; }
+#carte .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+#carte .leaflet-control-zoom a:first-child { border-bottom-width: 1px; }
+#annonces-statut { color: #355a57; font-size: .85rem; }
 #carte { height: clamp(18rem, 57vh, 37rem); background: #dceae6; border-radius: .7rem; z-index: 0; }
 .correction { font-size: .85rem; color: var(--accent); }
 .resume-trajet { padding: .5rem .65rem; border-radius: .55rem; background: #e0f0eb; font-weight: 650; }

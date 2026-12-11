@@ -2,7 +2,7 @@
 
 Les commandes ci-dessous distinguent la reproduction exacte enregistrée des instructions pratiques. Pour une opération dont les métadonnées ne contiennent qu’un libellé, celui-ci est présenté comme tel et non comme ligne shell reconstituée. Les sorties brutes restent localement dans `../logs/raw/`, ignorées par Git. Des extraits expurgés sont dans `preuves/`.
 
-## Dernière recette complète
+## Recette complète précédente (état antérieur)
 
 - ID : `TD5-20261211-SUITE-09`, 11 décembre 2026, 16:56:36–16:57:16, heure Europe/Paris.
 - Commande enregistrée exactement : `npm.cmd --prefix TD5/tests test`.
@@ -86,3 +86,63 @@ node --test navigation.test.mjs
 ```
 
 Ces blocs sont des instructions de reproduction, pas une affirmation qu’ils ont tous été relancés pendant la préparation de cette archive. Les résultats historiques et les environnements sont indiqués séparément ci-dessus et dans `../VALIDATION.md`.
+
+## Recette approfondie du répertoire de travail
+
+La recette qui inclut la suite de parcours et la suite avancée a été lancée depuis la racine du dépôt avec cette commande PowerShell (fichiers stdout/stderr séparés) :
+
+```powershell
+$process = Start-Process -FilePath npm.cmd -ArgumentList @('--prefix','TD5/tests','test') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'TD5/logs/raw/finale-suite-03.stdout.txt' -RedirectStandardError 'TD5/logs/raw/finale-suite-03.stderr.txt'
+```
+
+La commande exécutée par npm est : `node --test navigation.test.mjs annonces.test.mjs && node lancer.mjs && node lancer.mjs --avance`. Résultat réellement observé : code 0, stdout 15/15 tests unitaires, 10 groupes Playwright de parcours et 8 groupes Playwright avancés; stderr vide. Les sorties intégrales sont dans les deux fichiers `finale-suite-03.*` locaux, ignorés par Git.
+
+Matrice navigateur :
+
+```powershell
+$process = Start-Process -FilePath node -ArgumentList @('TD5/tests/lancer.mjs','--matrice') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'TD5/logs/raw/finale-matrice-01.stdout.txt' -RedirectStandardError 'TD5/logs/raw/finale-matrice-01.stderr.txt'
+```
+
+Code 0 : parcours simulés Chromium 158.0.8127.108, Firefox 162.0 et WebKit Playwright 27.2; stderr vide. Après une première observation de carte absente sous WebKit, diagnostic ciblé exécuté ainsi :
+
+```powershell
+$process = Start-Process -FilePath node -ArgumentList @('TD5/tests/lancer.mjs','--matrice','--webkit') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'TD5/logs/raw/finale-webkit-reprise-02.stdout.txt' -RedirectStandardError 'TD5/logs/raw/finale-webkit-reprise-02.stderr.txt'
+```
+
+Code 0 : les quatre ressources Leaflet (CSS, JS, icônes) répondent HTTP 200 et la carte s’initialise. L’origine de l’observation initiale n’est pas déterminée.
+
+## Échecs et corrections pendant la recette finale
+
+| Commande réellement exécutée | stdout/stderr et code | Analyse et correction |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests test` (`finale-suite-01`) | 15/15 unitaires puis timeout de `parcours.mjs` à la vérification d’un fix GPS « Mesure ancienne »; code 1. | Le test attendait qu’un timestamp vieux de 60 s remplace le fix récent; le garde l’ignorait. Il vérifie désormais que le texte reste inchangé pour un fix reçu hors ordre, puis avance l’horloge simulée pour exercer l’expiration réelle. |
+| `npm.cmd --prefix TD5/tests test` (`finale-suite-02`) | 15/15 unitaires puis `TypeError: assert.equal is not a function`; code 1. | Dans ce fichier, `assert` est une fonction booléenne locale. L’assertion a été écrite avec cette fonction au lieu du module Node. |
+| `npm.cmd --prefix TD5/tests test` (`finale-suite-03`) | Code 0; stdout et stderr séparés sous `../logs/raw/`. | Confirmation après correction; tous les groupes configurés passent. |
+| `node TD5/tests/lancer.mjs --avance` (`continuation-avance-01`) | Assertion sur l’ordre des pistes caméra; code 1. | La piste de la première requête différée était construite après la piste de la seconde requête. Le banc identifie désormais chaque piste par son numéro de demande; la suite avancée passe dans `SUITE-03`. |
+
+## Préparation de la publication GitHub Pages — 11 décembre 2026
+
+La série publiée reste distincte de l’ancienne preuve HTTP Pages : celle-ci concerne uniquement le déploiement précédent et ne confirme pas les fichiers ajoutés ici.
+
+| Commande / entrée | stdout | stderr | Code / constat |
+|---|---|---|---|
+| `git fetch origin main` | `From https://github.com/Ayoub-regd/r506-multimedia` puis `* branch main -> FETCH_HEAD` | Vide | 0. `HEAD` et `origin/main` étaient tous deux `823a552ae9392f78bb964a43bcdf69d0ddf0213c`; aucun changement distant concurrent au départ. Sortie brute dans `../logs/raw/release-10-fetch.*`. |
+| `git status --short --branch`, `git rev-parse HEAD`, `git rev-parse origin/main` | `## main...origin/main`; deux SHA identiques au SHA de base ci-dessus | Vide | État observé avant staging. Tous les chemins modifiés ou nouveaux listés alors étaient sous `TD5/`. |
+| `git diff --check` avant staging | `DIFF_CHECK=PASS` | Vide | 0. Les fichiers non suivis, dont la licence, n’étaient pas couverts par ce premier contrôle. |
+| `git diff --cached --check` après le premier `git add -- TD5` | 14 diagnostics `TD5/assets/eiffel-tower-LICENSE.txt:<ligne>: trailing whitespace`, une par ligne ajoutée | Vide | Le contrôle-enveloppe s’est terminé avec le code 2. Cause : retours CRLF du fichier source de licence interprétés comme caractères finaux. Normalisation CRLF→LF du seul fichier texte, contenu CC0 conservé, puis nouvel ajout. |
+| `git add -- TD5/assets/eiffel-tower-LICENSE.txt` puis `git diff --cached --check` | `LICENSE_STAGE_EXIT=0`, `STAGED_DIFF_CHECK_EXIT=0`, `STAGED_DIFF_CHECK=PASS` | Vide | 0. La licence LF reste en entier dans le diff stagé; aucune modification de code fonctionnel. stdout/stderr de l’ajout dans `../logs/raw/release-10-license-stage.*`. |
+| Comparaison des extraits de preuve aux sorties sources | `SUITE_EXCERPT_LINES_VERBATIM=14`, `MATRIX_EXCERPT_LINES_VERBATIM=6`, `EXCERPT_MATCH=PASS` | Vide | 0. Les lignes publiées dans `docs/preuves/` correspondent caractère pour caractère aux sorties stdout conservées sous `../logs/raw/`. |
+| Inventaire d’exclusion | `FORBIDDEN_CANDIDATE_FILES=0`; `SECRET_SCAN=NO_MATCH` | Vide | 0 pour le contrôle enveloppe. Le scan `rg` seul retourne 1 lorsqu’il ne trouve aucun motif; ce résultat signifie ici « aucune correspondance ». Logs et `node_modules` ignorés. |
+| Contrôle du modèle | Signature `glTF`; SHA-256 `CEE63BDA7EEC9A00E98FE00897C250491416522F8358E6919DFCD5F9FC8591F3`; licence CC0 de 760 octets | Vide | Le modèle de 1 593 236 octets et son fichier de licence sont des fichiers du dépôt, pas des fichiers temporaires. |
+
+Les suites unitaires et Playwright ne sont pas relancées pour cette publication : le code fonctionnel n’a pas changé depuis `finale-suite-03`. La présence et le contenu de `monuments.html`, `monuments.js` et du GLB sur GitHub Pages seront vérifiés après le push; le résultat sera consigné séparément de la preuve historique.
+
+La première tentative de commit a échoué avant création de commit :
+
+```powershell
+Start-Process -FilePath 'git.exe' -ArgumentList @('commit','-m','TD5 : ajouter les monuments 3D et les annonces vocales, optimiser la navigation')
+```
+
+stdout vide; stderr indiquait `error: pathspec '<mot>' did not match any file(s) known to git` pour chaque mot du message après `TD5 :`; code 1. Cause : `Start-Process` a joint les éléments d’`ArgumentList` sans préserver les guillemets autour du message. Le dépôt est resté sans nouveau commit. La reprise utilise l’invocation directe correctement citée : `git.exe commit -m 'TD5 : ajouter les monuments 3D et les annonces vocales, optimiser la navigation'`.
+
+Littéral de la commande PowerShell ayant lancé le test de performance de 50 réaffichages non conservé dans les preuves antérieures; il n’est pas reconstruit. Les mesures authentiques sont dans `performance-monument-50cycles.stdout.txt`, stderr vide, code 0 rapporté par son lanceur d’origine; voir `../VALIDATION.md`. Le test de chargement GLB réel est aussi inclus dans la recette avancée.

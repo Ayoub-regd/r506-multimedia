@@ -1,5 +1,15 @@
 # Changements TD5
 
+## Audit et enrichissements — 11 décembre 2026
+
+- Annonces SpeechSynthesis activables séparément; états annoncés une seule fois à l’entrée, audio obsolète annulé, aucun guidage de virage généré.
+- Caméra arrière simulée puis testée sur événements différés; arrêt de la vidéo après fin de piste, reprise de la caméra au retour au premier plan, protection contre les réponses périmées, un moteur/boucle par ouverture.
+- Actualisation périodique arrêtée lorsque l’onglet est masqué; mode démo mis en pause et laissé en pause au retour.
+- Ajout du prototype indépendant `monuments.html` : recherche locale bornée à la Tour Eiffel, GLB stylisé CC0 1.0, contrôles rotation/zoom, licence et provenance intégrées.
+- Suite avancée : 500 fixes, timestamps périmés, destination remplacée pendant une réponse lente, cycles caméra, orientation paysage, changement de visibilité, perte/restauration WebGL, fin de piste, fermeture en cours d’initialisation et vrai chargement du GLB.
+- Matrice navigateur Chromium/Firefox/WebKit, mesures de ressources et du heap JS sous Chromium headless, analyse d’accessibilité et étude TensorFlow.js/ml5/POI.
+- Limite de publication : ces ajouts locaux ne sont pas publiés par le présent travail; aucun commit/push n’est fait sans autorisation.
+
 ## Correctifs vocaux et GPS — 11 décembre 2026
 
 - Les callbacks d’une reconnaissance vocale remplacée sont ignorés; la fin tardive d’une ancienne écoute ne peut plus réinitialiser une nouvelle session.

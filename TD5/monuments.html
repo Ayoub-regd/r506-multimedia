@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Monuments 3D — AR Navigator</title>
+    <link rel="stylesheet" href="./monuments.css">
+    <script type="module" src="./monuments.js"></script>
+</head>
+<body>
+<main>
+    <header>
+        <div><h1>Monuments en 3D</h1><p>Prototype pédagogique · catalogue pilote</p></div>
+        <a href="./index.html">Retour à la navigation</a>
+    </header>
+    <section class="recherche" aria-labelledby="titre-recherche">
+        <h2 id="titre-recherche">Rechercher un monument</h2>
+        <form id="recherche-monument" role="search">
+            <label for="requete">Nom du monument</label>
+            <div class="actions">
+                <input id="requete" type="search" minlength="2" maxlength="100" placeholder="Ex. Tour Eiffel" required>
+                <button>Rechercher</button>
+            </div>
+        </form>
+        <p id="statut" role="status" aria-live="polite">Le catalogue contient actuellement la Tour Eiffel.</p>
+        <ul id="resultats" aria-label="Monuments trouvés" hidden></ul>
+    </section>
+    <section class="modele" aria-labelledby="titre-modele">
+        <h2 id="titre-modele">Aperçu interactif</h2>
+        <p class="limite">Modèle stylisé sous licence CC0, présenté à titre illustratif. Il n’est pas placé à ses coordonnées réelles et n’est pas une reproduction géographique exacte.</p>
+        <div class="scene">
+            <canvas id="monument-3d" aria-label="Modèle 3D interactif de la Tour Eiffel" tabindex="0"></canvas>
+            <p id="etat-scene" role="status">Choisissez la Tour Eiffel dans les résultats pour charger le modèle.</p>
+        </div>
+        <div class="actions commandes" aria-label="Commandes du modèle">
+            <button id="tourner-gauche" type="button" disabled>Tourner à gauche</button>
+            <button id="tourner-droite" type="button" disabled>Tourner à droite</button>
+            <button id="zoom-moins" type="button" disabled>Dézoomer</button>
+            <button id="zoom-plus" type="button" disabled>Zoomer</button>
+        </div>
+        <p class="aide">Souris ou doigt : glisser pour tourner, molette ou pincement pour zoomer. Les boutons permettent aussi de manipuler le modèle au clavier.</p>
+        <p class="provenance">Modèle : Grab3D, <a href="https://grab3d.com/models/buildings/eiffel-tower/">fiche Tour Eiffel</a>. Licence : CC0 1.0, texte inclus dans <code>assets/eiffel-tower-LICENSE.txt</code>. GLB léger : 1,59 Mo.</p>
+    </section>
+</main>
+</body>
+</html>

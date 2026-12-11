@@ -68,6 +68,48 @@ test("progression, point de guidage et distance hors tracé", () => {
     assert.deepEqual(pointSurTrajet(trajet, trajet.longueur + 10), fin);
 });
 
+test("500 mesures simulées suivent une route longue de 1 000 segments", () => {
+    const points = Array.from({ length: 1001 }, (_, index) => ({ lat: 0, lng: index * 0.00001 }));
+    const trajet = decrireTrajet(points);
+    assert.equal(trajet.segments.length, 1000);
+    assert.ok(trajet.longueur > 1100 && trajet.longueur < 1120);
+    let validees = 0;
+    for (let index = 0; index < 500; index++) {
+        const point = points[index * 2];
+        const estimation = progression(point, trajet, index * 2.22);
+        const resultat = mettreAJourProgression(index * 2.22, estimation, 5, null, 1000 + index * 1000);
+        assert.ok(Number.isFinite(resultat.metres));
+        assert.ok(resultat.metres >= 0 && resultat.metres <= trajet.longueur);
+        validees++;
+    }
+    assert.equal(validees, 500);
+});
+
+test("une route qui se recroise conserve la branche proche de la progression précédente", () => {
+    const aller = Array.from({ length: 61 }, (_, index) => ({ lat: 0, lng: index * 0.0001 }));
+    const retour = [...aller].reverse().slice(1);
+    const trajet = decrireTrajet([...aller, ...retour]);
+    const progressionAller = trajet.points[45];
+    const estimation = progression(progressionAller, trajet, 500);
+    assert.ok(Math.abs(estimation.metres - 500) < 70,
+        `La position superposée doit rester près de la progression (obtenu ${estimation.metres.toFixed(1)} m).`);
+});
+
+test("dérive progressive et saut GPS latéral ne font pas avancer la progression", () => {
+    const trajet = decrireTrajet(Array.from({ length: 101 }, (_, index) => ({ lat: 0, lng: index * 0.0001 })));
+    let metres = 0;
+    let attente = null;
+    for (let index = 0; index < 5; index++) {
+        const estimation = { metres: 100 + index * 2, ecart: 2 };
+        const resultat = mettreAJourProgression(metres, estimation, 8, attente, 5000 + index * 1000);
+        metres = resultat.metres;
+        attente = resultat.enAttente;
+    }
+    const saut = progression({ lat: 0.003, lng: 0.004 }, trajet, metres);
+    assert.ok(saut.ecart > 250);
+    assert.ok(metres <= trajet.longueur);
+});
+
 test("progression aux croisements, retour confirmé, fluctuations et grands sauts GPS", () => {
     const croisement = decrireTrajet([
         { lat: -0.0001, lng: -0.0001 }, { lat: 0.0001, lng: 0.0001 },

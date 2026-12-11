@@ -1,6 +1,6 @@
 # Journal de développement et de validation
 
-Date des opérations : 11 décembre 2026 (Europe/Paris). Base Git au départ : `1c78ce654ac9fbb429d1275166d04c581bae91db`. Les sorties brutes sont conservées dans `../logs/raw/`, ignoré par Git et exclu de l’archive Drive afin de ne pas diffuser les chemins locaux. Des extraits vérifiés et expurgés sont archivés sous `preuves/`.
+Date des opérations : 11 décembre 2026 (Europe/Paris). Base Git au départ de la présente série : `823a552ae9392f78bb964a43bcdf69d0ddf0213c` sur `main`. Les sorties brutes sont conservées dans `../logs/raw/`, ignoré par Git et exclu de l’archive Drive. L’état de publication de la série est indiqué dans la dernière section, après les preuves correspondantes.
 
 ## Reproductions et corrections
 
@@ -53,4 +53,31 @@ La durée maximale de 15 000 ms est un seuil applicatif explicite, aligné en or
 
 Les contrôles HTTP de GitHub Pages et le transfert de l’archive Drive sont consignés dans un relevé de publication séparé, ajouté à l’archive après vérification effective. Les journaux bruts restent ignorés par Git et ne sont pas inclus dans le ZIP.
 
-La création/extraction du ZIP sera vérifiée avant transfert. Le transfert Drive et sa présence seront vérifiables dans le dossier partagé; le fichier ZIP ne prétendra pas journaliser son propre téléversement.
+Les essais de publication de l’ancienne série sont historiques et ne prouvent pas que les nouveaux ajouts sont déployés. La nouvelle archive est créée séparément après les contrôles d’exclusion, d’extraction et de SHA-256; le fichier ZIP ne contient pas son propre reçu Drive.
+
+## Audit et enrichissement local — 11 décembre 2026
+
+Les sources ouvertes pour l’étude sont répertoriées avec leurs conclusions dans `SOURCES.md` : pages officielles Babylon.js, TensorFlow.js, ml5.js, IGN/data.gouv.fr, OpenStreetMap et iTowns; fiche, manifeste et licence du modèle Grab3D. Aucune charge de tests n’a été envoyée à IGN, routed-foot ou OSM durant cette étape.
+
+| ID / commande exécutée | stdout | stderr / code | Résultat et justification |
+|---|---|---|---|
+| `TD5-20261211-ADV-01` — `node TD5/tests/lancer.mjs --avance` avec sorties redirigées vers `continuation-avance-01.*` | `[TEST] Navigateur chromium 158.0.8127.108.` | Assertion caméra, code 1; stderr enregistré dans `continuation-avance-01.stderr.txt`. | Le banc attribuait `tracks[0]` à la première demande. La demande 1 était différée et sa piste était créée après la piste de la demande 2; assertion inversée, pas défaut produit. Test modifié pour comparer `track.request`. |
+| `TD5-20261211-ADV-02` — `node TD5/tests/lancer.mjs --avance` | 8 lignes `[TEST]`, stderr vide | Code 0; `continuation-avance-02.stdout.txt`. | Vérification de l’index de piste par demande. Ce run a précédé le test de reconnexion sur piste terminée. |
+| `TD5-20261211-AR-01` — `node TD5/tests/lancer.mjs --avance` | 8 groupes, y compris paysage, flux obsolète arrêté, fermeture pendant chargement et GLB réel | Code 0; `continuation-avance-03.stdout.txt`; stderr vide. | Après la fin d’une piste, le test masquait puis réaffichait la page et vérifiait une nouvelle caméra sans boucle Babylon supplémentaire. Le code vide maintenant la référence du flux et détache la vidéo. |
+| `TD5-20261211-SUITE-10` — `npm.cmd --prefix TD5/tests test` | 15/15 unitaires puis début Playwright | Timeout 15 s dans `parcours.mjs`, code 1; `finale-suite-01.*`. | L’ancien test envoyait un fix daté de 60 s avant la position courante et attendait que cette mesure remplace la position. Le garde d’horodatage l’ignore correctement. Test revu pour vérifier l’état inchangé et simuler séparément l’écoulement du temps. |
+| `TD5-20261211-SUITE-11` — `npm.cmd --prefix TD5/tests test` | 15/15 unitaires | TypeError `assert.equal is not a function`, code 1; `finale-suite-02.*`. | Le helper de cette suite est une fonction booléenne; l’appel de méthode était erroné dans le test ajouté. Appel corrigé sans réduire l’assertion. |
+| `TD5-20261211-SUITE-12` — `npm.cmd --prefix TD5/tests test` | 15 unitaires, 10 groupes parcours, 8 groupes avancés; code final **0** | stderr vide; `finale-suite-03.stdout.txt` et `finale-suite-03.stderr.txt`. | Recette complète après corrections : fix GPS ancien préservé, horloge avancée pour la mesure réellement ancienne, démo arrêtée en arrière-plan, camera ended reconnectée, WebGL cycle, requêtes retardées et catalogue 3D borné. Aucun `pageerror`. |
+| `TD5-20261211-MATRIX-01` — `node TD5/tests/lancer.mjs --matrice` | Chromium 158, Firefox 162, WebKit Playwright 27.2; sorties dans `finale-matrice-01.stdout.txt` | Code 0; stderr vide. | Les trois parcours d’interface passent. Une observation WebKit a rapporté la carte non initialisée, sans statut de réponse CDN capturé; aucune cause n’est attribuée. |
+| `TD5-20261211-WEBKIT-02` — `node TD5/tests/lancer.mjs --matrice --webkit` | Ressources `leaflet.css`, `leaflet.js`, `marker-shadow.png`, `marker-icon.png` : HTTP 200; Leaflet initialisé | Code 0; stderr vide; `finale-webkit-reprise-02.stdout.txt`. | Diagnostic ciblé; WebKit simulé, pas appareil iOS. Le flux caméra et SpeechRecognition restent absents dans ce moteur Playwright, avec repli application. |
+
+Le contrôle de charge 3D de 50 réaffichages est conservé dans `performance-monument-50cycles.stdout.txt`. Le littéral complet de son ancienne commande PowerShell n’a pas été conservé dans le journal d’origine; il n’est pas reconstitué ici. Résultat mesuré : un transfert du modèle, 50 sélections cache 43–76 ms (médiane 55), heap JS après GC +916 780 octets aux points comparés; GPU exclu. Avant le cache, `performance-monument-04.stdout.txt` indique 4 transferts GLB et 7 526 564 octets visibles. Le banc et les limites sont décrits dans `../VALIDATION.md`.
+
+Le scan initial de secrets a aussi fait correspondre son motif littéral conservé dans `COMMANDES.md`; c’est un faux positif documentaire connu. Le contrôle final exclut ce fichier de motif, inspecte séparément les sources candidates et recherche les chemins utilisateurs sans les inclure dans les logs.
+
+## Préparation de la publication de la série actuelle
+
+Les extraits expurgés de `finale-suite-03` et `finale-matrice-01` sont dans `preuves/`; leurs stdout sources, stderr vides et codes de sortie sont vérifiés dans `../logs/raw/`. Ils attestent des validations locales simulées. Les anciens contrôles HTTP du site ne sont que des preuves historiques et ne sont pas utilisés pour affirmer que le code de cette série est publié. Les réponses Pages de `monuments.html`, `monuments.js` et du modèle GLB seront ajoutées après le push autorisé.
+
+Le staging a d’abord échoué à `git diff --cached --check` (code 2) : les 14 lignes du fichier de licence CC0 nouvellement ajouté contenaient des fins CRLF interprétées comme espaces finaux. Le seul fichier de licence a été normalisé en LF, sans modification de son texte. `git add -- TD5/assets/eiffel-tower-LICENSE.txt` retourne 0 et le contrôle stagé répété retourne 0 (`STAGED_DIFF_CHECK=PASS`). L’asset GLB est inchangé.
+
+La première tentative de création du commit via `Start-Process -ArgumentList @('commit','-m',...)` a retourné 1 : le lancement Windows a séparé le texte du message et Git a répondu par des erreurs `pathspec`; aucun commit n’a été créé. La commande directe avec l’argument `-m` correctement cité est utilisée pour la reprise; son résultat sera ajouté après exécution.

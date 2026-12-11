@@ -1,0 +1,24 @@
+TD5 — extrait expurgé de la recette finale locale
+Date : 11 décembre 2026 (Europe/Paris)
+Commande : npm.cmd --prefix TD5/tests test
+Entrée : données GPS, réseau, permissions et appareils simulées par les tests.
+
+stdout (extrait exact de logs/raw/finale-suite-03.stdout.txt) :
+✔ les annonces restent muettes par défaut et les états ne se répètent pas (1.236ms)
+✔ une erreur tardive d’une ancienne annonce ne touche pas la plus récente (0.2239ms)
+✔ géométrie GeoJSON en longitude/latitude et validation (2.072ms)
+✔ 500 mesures simulées suivent une route longue de 1 000 segments (21.1917ms)
+✔ une confirmation de retour espacée de dix minutes est expirée (0.2494ms)
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
+[TEST] Recherche vocale simulée : résultat IGN, permission refusée, callback obsolète ignoré, arrêt/redémarrage; transcription absente des logs.
+[TEST] GPS simulé : 500 mesures successives, timestamp ancien ignoré, arrêt/redémarrage et callback d’un watcher obsolète ignorés.
+[TEST] AR avec Babylon.js simulé : 4 ouvertures/fermetures, contexte WebGL perdu/restauré, onglet masqué, piste terminée; scènes, moteurs, boucles et pistes libérés.
+[TEST] Course de fermeture pendant l’initialisation AR : aucun moteur obsolète créé, flux tardif arrêté.
+[TEST] Prototype monument : recherche bornée à la Tour Eiffel; GLB local chargé par Babylon.js 8.32.0, contrôles zoom/rotation disponibles.
+[TEST] Aucune exception JavaScript non gérée dans les scénarios avancés.
+
+stderr : vide (0 octet)
+Code de sortie : 0
+Portée : 15 tests unitaires, 10 groupes Playwright de parcours et 8 groupes Playwright avancés. Les services réseau et appareils sont simulés; ce résultat n’est pas un essai physique.

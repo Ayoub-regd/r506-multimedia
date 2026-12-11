@@ -3,7 +3,10 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "test": "node --test navigation.test.mjs && node lancer.mjs"
+        "test": "node --test navigation.test.mjs annonces.test.mjs && node lancer.mjs && node lancer.mjs --avance",
+        "test:avance": "node --test navigation.test.mjs annonces.test.mjs && node lancer.mjs --avance",
+        "test:matrice": "node lancer.mjs --matrice",
+        "test:monument": "node lancer.mjs --monument"
     },
     "devDependencies": {
         "playwright": "1.66.0"

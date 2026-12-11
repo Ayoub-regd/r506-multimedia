@@ -5,7 +5,7 @@
 - Fournir dans l’application une aide visible qui explique l’ordre des actions, le rôle des boutons et leurs prérequis.
 - Poursuivre les phases autorisées en autonomie, sans demander une validation à chaque étape. Signaler uniquement un blocage nécessitant réellement une intervention humaine.
 - Traiter la démonstration comme une simulation du parcours d’interface, jamais comme une validation du GPS, du compas ou de la caméra d’un smartphone réel.
-- La recherche vocale est une fonction facultative déjà intégrée : vérifier sa compatibilité, expliquer que le navigateur peut transmettre l’audio et préserver la saisie manuelle. Les monuments 3D restent une étude séparée; ne pas intégrer de modèle sans vérifier sa provenance et sa licence de redistribution.
+- La reconnaissance vocale et les annonces SpeechSynthesis sont facultatives. Signaler que le navigateur peut transmettre l’audio, préserver les solutions textuelles et ignorer tous les callbacks de sessions remplacées. Le prototype 3D de la Tour Eiffel est isolé dans `monuments.html`; conserver le catalogue borné et vérifier toute nouvelle provenance/licence avant d’ajouter un asset.
 - Ne modifier l’index et le README racine que si la tâche le demande explicitement; leurs liens TD5 existent déjà.
 - Utiliser IGN pour la recherche et FOSSGIS `routed-foot` pour le calcul explicite des itinéraires. Respecter les limites des services publics.
 - Garder les adresses, les coordonnées et les URL complètes hors des journaux de diagnostic.
@@ -25,4 +25,4 @@
 - Associer chaque callback vocal à l’instance active et ignorer tout événement d’une session remplacée. Limiter les confirmations GPS à 15 secondes et les réinitialiser à l’arrêt, au redémarrage, à l’erreur ou à la mesure inutilisable.
 - Appliquer les changements d’interface avec la plus petite modification utile et vérifier l’affichage responsive ainsi qu’au moins un parcours navigateur. Une simulation n’est jamais une preuve de GPS, boussole ou caméra réels.
 - Pour une recherche vocale, conserver les résultats sélectionnables, ne pas écrire la transcription dans les logs et fournir une solution clavier. Pour tout modèle 3D, vérifier la licence du fichier lui-même et citer sa provenance; ne jamais embarquer un asset aux droits incertains.
-- Une autorisation de commit/push ne vaut que pour la série explicitement visée. Pour la série de correctifs vocaux et GPS du 11 décembre 2026, l’utilisateur autorise après validation le commit `TD5 : fiabiliser le guidage GPS et ajouter la recherche vocale` et le push vers `origin/main`; ne pas étendre cette autorisation aux autres séries. Ne pas modifier les réglages GitHub Pages sans accord explicite.
+- Ne jamais créer de commit, pousser vers `origin` ou modifier les réglages GitHub Pages sans autorisation explicite couvrant la série en cours. Les autorisations antérieures ne sont pas réutilisables pour les séries ultérieures.

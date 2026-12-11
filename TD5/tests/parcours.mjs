@@ -291,7 +291,14 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await reelle.locator("#demarrer").click();
         await reelle.evaluate(() => window.testGPS(120));
         await verifierTexte("statut-gps", "Mesure imprécise");
+        const statutAvantFixAncien = await reelle.locator("#statut-gps").textContent();
         await reelle.evaluate(() => window.testGPS(9, 60000));
+        assert(await reelle.locator("#statut-gps").textContent() === statutAvantFixAncien,
+            "Un fix reçu en retard ne remplace ni la position récente ni son statut.");
+        await reelle.evaluate(() => {
+            const maintenant = Date.now.bind(Date);
+            Date.now = () => maintenant() + 60000;
+        });
         await verifierTexte("statut-gps", "Mesure ancienne");
         await reelle.locator("#ouvrir-ar").click();
         await verifierTexte("statut-orientation", "refusée");

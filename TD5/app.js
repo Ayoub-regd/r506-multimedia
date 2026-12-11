@@ -3,6 +3,7 @@ import {
     distanceFinTrajet, mettreAJourProgression, pointSurTrajet, pointValide, progression,
 } from "./navigation.mjs";
 import { preparerAR } from "./ar.js";
+import { creerAnnonces } from "./annonces.mjs";
 
 const $ = id => document.getElementById(id);
 const texte = (id, message) => { if ($(id).textContent !== message) $(id).textContent = message; };
@@ -43,6 +44,11 @@ let etatIGN = "Inactif";
 let etatOSRM = "Inactif";
 let etatVoix = (window.SpeechRecognition || window.webkitSpeechRecognition) ? "Disponible" : "Indisponible";
 let reconnaissanceVoix = null;
+let numeroAnnonceTrajet = 0;
+const annoncesNavigation = creerAnnonces({
+    synthese: window.speechSynthesis,
+    Utterance: window.SpeechSynthesisUtterance,
+});
 let etatCarte = "Initialisation";
 const historique = [];
 const derniereTrace = new Map();
@@ -117,6 +123,7 @@ function choisirDestination(point, nom, centrer = false) {
     if (!pointValide(point)) return;
     annulerRecherche();
     annulerRoutage();
+    annoncesNavigation.reinitialiser();
     effacerTrajet();
     destination = { lat: point.lat, lng: point.lng, nom };
     if (carte) {
@@ -173,6 +180,7 @@ function mesureUtile() {
 function arreterGPS(message = "GPS arrêté.") {
     progressionEnAttente = null;
     gpsMesureValide = false;
+    annoncesNavigation.reinitialiser();
     if (suivi !== null) {
         navigator.geolocation.clearWatch(suivi);
         suivi = null;
@@ -206,6 +214,10 @@ function demarrerGPS() {
                 gps = "Position invalide ignorée.";
                 journaliser("GPS", "warn", "Mesure GPS invalide.", 10000);
                 actualiser();
+                return;
+            }
+            if (position && mesure.timestamp <= position.timestamp) {
+                journaliser("GPS", "warn", "Mesure GPS ancienne ou dupliquée ignorée.", 10000);
                 return;
             }
             position = { lat, lng, accuracy, timestamp: mesure.timestamp };
@@ -493,6 +505,7 @@ async function calculer() {
         return;
     }
     derniereRoute = performance.now();
+    annoncesNavigation.reinitialiser();
     const coord = p => [p.lng.toFixed(6), p.lat.toFixed(6)].join(",");
     const url = ROUTAGE + coord(position) + ";" + coord(destination) + "?overview=full&steps=true&geometries=geojson";
     const controleur = routage = new AbortController();
@@ -515,6 +528,7 @@ async function calculer() {
         if (!nouveau.segments.length) throw new Error("Itinéraire piéton trop court.");
         etatOSRM = "Itinéraire reçu";
         afficherTrajet({ ...nouveau, distance: route.distance, duree: route.duration });
+        annoncesNavigation.annoncer("itineraire-" + (++numeroAnnonceTrajet), "Itinéraire piéton calculé.");
         journaliser("ROUTING", "info", "Itinéraire piéton affiché.");
     } catch (erreur) {
         if (routage !== controleur) return;
@@ -532,6 +546,9 @@ async function calculer() {
 function guidage() {
     visee = null;
     if (!mesureUtile() || !destination) {
+        annoncesNavigation.etat("deviation", false);
+        annoncesNavigation.etat("approche", false);
+        annoncesNavigation.etat("arrivee", false);
         texte("indication", "Une position récente et précise et une destination sont nécessaires.");
         return;
     }
@@ -576,6 +593,11 @@ function guidage() {
     }
     const proche = distance(position, destination) <= 20
         && position.accuracy <= MAX_PRECISION_ARRIVEE && (!trajet || (!horsTrajet && restant <= 25));
+    const approche = distance(position, destination) <= 75 && !proche
+        && position.accuracy <= MAX_PRECISION_ARRIVEE && (!trajet || (!horsTrajet && restant <= 90));
+    annoncesNavigation.etat("deviation", horsTrajet, "Vous vous écartez de l’itinéraire.");
+    annoncesNavigation.etat("approche", approche, "Vous approchez de votre destination.");
+    annoncesNavigation.etat("arrivee", proche, "Arrivée probable. Vérifiez la destination autour de vous.");
     if (proche && !arrivee) journaliser("NAVIGATION", "info", "Arrivée probable.");
     arrivee = proche;
     if (!proche && !horsTrajet && !progressionEnAttente && cible) visee = direction(position, cible);
@@ -761,6 +783,8 @@ function afficherDiagnostic() {
         Voix: `${(window.SpeechRecognition || window.webkitSpeechRecognition) ? "API disponible" : "API absente"} · ${etatVoix}`,
         API: `GPS ${navigator.geolocation ? "disponible" : "absent"} · Caméra ${navigator.mediaDevices?.getUserMedia ? "disponible" : "absente"} · ${isSecureContext ? "contexte sécurisé" : "contexte non sécurisé"}`,
         Services: `IGN : ${etatIGN} · OSRM/FOSSGIS : ${etatOSRM} · OSM : ${etatCarte}`,
+        "Annonces de navigation": annoncesNavigation.disponible
+            ? (annoncesNavigation.active ? "Activées" : "Désactivées") : "SpeechSynthesis indisponible",
         "Dernière erreur": historique.findLast(entree => / (WARN|ERROR) /.test(entree)) ?? "—",
     };
     $("etat-diagnostic").replaceChildren(...Object.entries(infos).flatMap(([label, valeur]) => {
@@ -781,6 +805,16 @@ function connexion() {
 $("recherche").addEventListener("submit", chercher);
 $("adresse").addEventListener("input", annulerRecherche);
 $("voix").onclick = lancerRechercheVocale;
+$("annonces-vocales").disabled = !annoncesNavigation.disponible;
+$("annonces-vocales").onclick = () => {
+    const active = !annoncesNavigation.active;
+    annoncesNavigation.activer(active);
+    $("annonces-vocales").setAttribute("aria-pressed", String(active));
+    texte("annonces-vocales", active ? "Désactiver les annonces vocales" : "Activer les annonces vocales");
+    texte("annonces-statut", active ? "Annonces activées. Les annonces répétitives sont limitées." : "Annonces désactivées.");
+    journaliser("NAVIGATION", "info", active ? "Annonces vocales activées." : "Annonces vocales désactivées.");
+    afficherDiagnostic();
+};
 $("demarrer").onclick = demarrerGPS;
 $("arreter").onclick = () => arreterGPS();
 $("recentrer").onclick = () => { if (position) carte?.setView(position, 16); };
@@ -831,6 +865,7 @@ window.addEventListener("error", event => {
 });
 window.addEventListener("unhandledrejection", () => journaliser("ERROR", "error", "Promesse rejetée sans gestion."));
 window.addEventListener("pagehide", () => {
+    annoncesNavigation.desactiver();
     arreterRechercheVocale();
     ar.fermer();
     if (!simulation) arreterGPS();
@@ -839,8 +874,27 @@ window.addEventListener("pagehide", () => {
     annulerRoutage();
     pauseDemo();
 });
+let minuterieActualisation = null;
+function demarrerActualisation() {
+    if (minuterieActualisation === null) minuterieActualisation = setInterval(actualiser, 1000);
+}
+function arreterActualisation() {
+    clearInterval(minuterieActualisation);
+    minuterieActualisation = null;
+}
+function gererVisibiliteApplication() {
+    if (document.hidden) {
+        arreterActualisation();
+        if (minuterieDemo !== null) pauseDemo();
+    } else {
+        demarrerActualisation();
+    }
+}
+window.addEventListener("pagehide", arreterActualisation);
+window.addEventListener("pageshow", demarrerActualisation);
+document.addEventListener("visibilitychange", gererVisibiliteApplication);
 initialiserCarte();
 connexion();
 actualiser();
-setInterval(actualiser, 1000);
+demarrerActualisation();
 journaliser("INIT", "info", "AR Navigator initialisé.");

@@ -19,7 +19,7 @@ Un guide repliable est ouvert au premier chargement de l’application. Il expli
 1. Démarrer le GPS et autoriser la géolocalisation. Le cercle représente l’incertitude signalée par le navigateur, en mètres.
 2. Choisir la destination sur la carte, saisir une adresse/un lieu IGN, ou dire la destination avec « Recherche vocale », puis sélectionner un résultat. La recherche combine les adresses et les points d’intérêt (par exemple un monument); le micro ne démarre qu’après le clic. Si l’API vocale est absente ou refusée, la saisie clavier reste disponible.
 3. Calculer l’itinéraire. Le tracé, la longueur et la durée estimée proviennent d’OSRM. Le bouton de recalcul utilise la dernière position valide.
-4. Activer la boussole ou ouvrir la vue AR. Tenir le téléphone redressé, écran face à soi. Fermer la vue AR coupe la caméra et libère le moteur 3D.
+4. Activer la boussole ou ouvrir la vue AR. Tenir le téléphone redressé, écran face à soi. Fermer la vue AR coupe la caméra et libère le moteur 3D. Le bouton « Annonces vocales » active SpeechSynthesis à la demande; les messages sont limités aux changements d’état (trajet calculé, écart, approche, arrivée probable), sans consignes de virage.
 5. Pour une présentation sur ordinateur, lancer la démonstration. Le trajet et la position sont fictifs. La démonstration avance automatiquement et propose une pause, une relance et un cap simulé. Elle ne demande ni GPS, ni route publique, ni caméra. Les tuiles et le moteur 3D restent chargés en ligne lorsqu’ils sont accessibles.
 
 Ouvrir **Diagnostic** pour consulter les états du GPS, des capteurs et des services. L’historique conserve 100 événements au maximum et le panneau en affiche les 20 derniers. La copie inclut l’historique sans adresses, coordonnées, flux vidéo ni URL de requête. La case de journalisation coupe les traces de l’application et efface l’historique local en mémoire. Les messages du navigateur et des bibliothèques restent visibles dans leurs outils.
@@ -48,7 +48,7 @@ La reconnaissance vocale dépend du navigateur. Celui-ci peut traiter l’audio 
 
 ## Monuments en 3D
 
-La recherche vocale peut trouver un lieu via IGN, mais l’application ne télécharge ni n’ancre de modèle de monument dans la caméra. Le [dossier d’étude](docs/SOURCES.md) compare les pistes de modèles, les données cartographiques et les limites du placement AR. Aucun fichier 3D n’est intégré tant que sa licence de redistribution et sa provenance ne sont pas établies.
+La page indépendante [Monuments en 3D](monuments.html) contient un prototype limité à la Tour Eiffel. Il charge à la demande un modèle GLB stylisé de 1,59 Mo, sous licence CC0 1.0, dont le texte de licence et la provenance sont fournis avec l’asset. Le visiteur peut le faire tourner et zoomer. Ce modèle est illustratif, non ancré géographiquement et non exact; la recherche n’interroge pas automatiquement tous les monuments. Le modèle reste hors de la caméra de navigation. La [comparaison technique et l’étude de reconnaissance visuelle](docs/SOURCES.md) expliquent les autres pistes et leurs limites.
 
 ## Tests reproductibles
 
@@ -66,9 +66,11 @@ Sous Windows, le lanceur utilise Chrome s’il est installé. Sinon, installez C
 
 Pour les calculs seuls, utiliser `node --test navigation.test.mjs`. Les tests navigateur automatisent les services externes par interception, sauf le chargement de Leaflet et le scénario du moteur Babylon.js réel. Les tests de permissions et de flux caméra sont simulés. Le journal de validation détaille les essais en ligne et les vérifications matérielles restantes.
 
+La recette avancée se lance avec `node TD5/tests/lancer.mjs --avance`; la matrice navigateur avec `node TD5/tests/lancer.mjs --matrice`; le test de performance/chargement du modèle réel avec `node TD5/tests/lancer.mjs --monument`. Ces scénarios n’envoient pas de charge répétée à IGN, OSRM ou aux serveurs de tuiles. Les limites des mesures headless sont documentées dans `VALIDATION.md`.
+
 ## Publication GitHub Pages
 
-La version publique est accessible à https://ayoub-regd.github.io/r506-multimedia/TD5/. Les correctifs vocaux et GPS sont publiés après validation sur `main`; la vérification HTTP et des ressources servies est jointe au rapport de publication de l’archive Drive finale. L’index et le README racine contiennent déjà les liens du TD5 et ne sont pas modifiés dans cette série.
+La version précédemment publiée est accessible à https://ayoub-regd.github.io/r506-multimedia/TD5/. Les ajouts de cette série (annonces vocales, prototype de monument et corrections de cycle caméra) restent dans le répertoire de travail tant qu’aucun commit et push explicites ne sont autorisés. L’index et le README racine contiennent déjà les liens du TD5 et ne sont pas modifiés dans cette série.
 
 ## Documentation du TD5
 

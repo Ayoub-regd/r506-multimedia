@@ -1,0 +1,196 @@
+const $ = id => document.getElementById(id);
+const catalogue = [{
+    nom: "Tour Eiffel",
+    lieu: "Paris, France",
+    clefs: ["tour eiffel", "eiffel tower", "la tour eiffel"],
+    fichier: "./assets/eiffel-tower-light.glb",
+}];
+const BABYLON_JS = "https://cdn.jsdelivr.net/npm/babylonjs@8.32.0/babylon.js";
+const BABYLON_GLTF = "https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.32.0/babylonjs.loaders.min.js";
+let chargementBabylon;
+let generation = 0;
+let moteur = null;
+let scene = null;
+let conteneur = null;
+let camera = null;
+let boucle = null;
+let boucleActive = false;
+
+function normaliser(texte) {
+    return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR").trim();
+}
+
+function message(texte) { $("statut").textContent = texte; }
+function etatScene(texte) { $("etat-scene").textContent = texte; }
+function boutons(actifs) {
+    for (const id of ["tourner-gauche", "tourner-droite", "zoom-moins", "zoom-plus"]) $(id).disabled = !actifs;
+}
+
+function chargerScript(url) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = url;
+        script.onload = () => resolve();
+        script.onerror = () => { script.remove(); reject(new Error("Bibliothèque 3D indisponible.")); };
+        document.head.append(script);
+    });
+}
+
+function chargerBabylon() {
+    if (!chargementBabylon) {
+        chargementBabylon = chargerScript(BABYLON_JS)
+            .then(() => chargerScript(BABYLON_GLTF))
+            .then(() => {
+                if (!window.BABYLON?.SceneLoader?.LoadAssetContainerAsync) throw new Error("Chargeur GLB indisponible.");
+                return window.BABYLON;
+            })
+            .catch(erreur => { chargementBabylon = null; throw erreur; });
+    }
+    return chargementBabylon;
+}
+
+function libererModele() {
+    if (boucleActive && moteur) moteur.stopRenderLoop(boucle);
+    boucleActive = false;
+    // Le seul modèle du catalogue reste en cache pendant cette page. On le
+    // détache pour une nouvelle recherche, puis on le libère à pagehide.
+    conteneur?.removeAllFromScene();
+}
+
+function libererScene() {
+    libererModele();
+    conteneur?.dispose();
+    conteneur = null;
+    scene?.dispose();
+    scene = null;
+    moteur?.dispose();
+    moteur = null;
+    camera = null;
+    boucle = null;
+}
+
+function initialiserScene(B) {
+    if (moteur) return;
+    moteur = new B.Engine($("monument-3d"), true, { preserveDrawingBuffer: false, stencil: true });
+    scene = new B.Scene(moteur);
+    scene.clearColor = new B.Color4(0.035, 0.075, 0.09, 1);
+    camera = new B.ArcRotateCamera("orbite", -Math.PI / 2, Math.PI / 2.45, 520, B.Vector3.Zero(), scene);
+    camera.lowerRadiusLimit = 55;
+    camera.upperRadiusLimit = 1600;
+    camera.wheelDeltaPercentage = 0.015;
+    camera.pinchDeltaPercentage = 0.015;
+    camera.panningSensibility = 0;
+    camera.attachControl($("monument-3d"), true);
+    const lumiere = new B.HemisphericLight("lumiere", new B.Vector3(0, 1, 0), scene);
+    lumiere.intensity = 1.15;
+    boucle = () => scene?.render();
+}
+
+function inclureLimites(limites, point) {
+    limites.minX = Math.min(limites.minX, point.x);
+    limites.minY = Math.min(limites.minY, point.y);
+    limites.minZ = Math.min(limites.minZ, point.z);
+    limites.maxX = Math.max(limites.maxX, point.x);
+    limites.maxY = Math.max(limites.maxY, point.y);
+    limites.maxZ = Math.max(limites.maxZ, point.z);
+}
+
+async function afficherModele(monument) {
+    const maGeneration = ++generation;
+    libererModele();
+    boutons(false);
+    etatScene("Chargement du modèle 3D…");
+    try {
+        const B = await chargerBabylon();
+        if (maGeneration !== generation) return;
+        if (!B.Engine.isSupported()) throw new Error("WebGL indisponible dans ce navigateur.");
+        initialiserScene(B);
+        if (!conteneur) {
+            const asset = await B.LoadAssetContainerAsync(monument.fichier, scene);
+            if (maGeneration !== generation) {
+                asset.dispose();
+                return;
+            }
+            conteneur = asset;
+        }
+        conteneur.addAllToScene();
+        const limites = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
+        for (const mesh of conteneur.meshes) {
+            if (!mesh.getTotalVertices?.()) continue;
+            mesh.computeWorldMatrix(true);
+            const boite = mesh.getBoundingInfo().boundingBox;
+            for (const point of boite.vectorsWorld) inclureLimites(limites, point);
+        }
+        if (!Number.isFinite(limites.minY)) throw new Error("Le modèle ne contient pas de géométrie visible.");
+        const centre = new B.Vector3((limites.minX + limites.maxX) / 2,
+            (limites.minY + limites.maxY) / 2, (limites.minZ + limites.maxZ) / 2);
+        const hauteur = limites.maxY - limites.minY;
+        camera.setTarget(centre);
+        camera.radius = Math.max(hauteur * 1.7, 100);
+        camera.lowerRadiusLimit = Math.max(45, hauteur * .32);
+        moteur.resize();
+        if (!document.hidden) {
+            moteur.runRenderLoop(boucle);
+            boucleActive = true;
+        }
+        boutons(true);
+        etatScene("Modèle chargé. Faites-le tourner ou zoomez.");
+    } catch (erreur) {
+        if (maGeneration !== generation) return;
+        libererModele();
+        etatScene(erreur.message || "Impossible d’afficher le modèle 3D.");
+    }
+}
+
+function afficherResultats(texte) {
+    const requete = normaliser(texte);
+    const resultats = catalogue.filter(monument => monument.clefs.some(cle => cle.includes(requete) || requete.includes(cle)));
+    const liste = $("resultats");
+    liste.replaceChildren();
+    liste.hidden = resultats.length === 0;
+    for (const monument of resultats) {
+        const item = document.createElement("li");
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.textContent = `${monument.nom} · ${monument.lieu}`;
+        bouton.addEventListener("click", () => {
+            message("Monument sélectionné dans le catalogue local.");
+            afficherModele(monument);
+        });
+        item.append(bouton);
+        liste.append(item);
+    }
+    if (!resultats.length) {
+        generation++;
+        libererModele();
+        boutons(false);
+        etatScene("Aucun modèle correspondant dans le catalogue pilote.");
+        message("Aucun monument trouvé. Le catalogue ne contient actuellement que la Tour Eiffel.");
+        return;
+    }
+    message(`${resultats.length} résultat dans le catalogue pilote. Sélectionnez un monument.`);
+}
+
+$("recherche-monument").addEventListener("submit", event => {
+    event.preventDefault();
+    afficherResultats($("requete").value);
+});
+$("tourner-gauche").addEventListener("click", () => { if (camera) camera.alpha -= .28; });
+$("tourner-droite").addEventListener("click", () => { if (camera) camera.alpha += .28; });
+$("zoom-moins").addEventListener("click", () => { if (camera) camera.radius = Math.min(camera.upperRadiusLimit, camera.radius * 1.18); });
+$("zoom-plus").addEventListener("click", () => { if (camera) camera.radius = Math.max(camera.lowerRadiusLimit, camera.radius / 1.18); });
+window.addEventListener("resize", () => moteur?.resize());
+document.addEventListener("visibilitychange", () => {
+    if (!moteur || !boucle) return;
+    if (document.hidden && boucleActive) {
+        moteur.stopRenderLoop(boucle);
+        boucleActive = false;
+        etatScene("Rendu suspendu pendant que l’onglet est en arrière-plan.");
+    } else if (!document.hidden && conteneur && !boucleActive) {
+        moteur.resize();
+        moteur.runRenderLoop(boucle);
+        boucleActive = true;
+        etatScene("Modèle chargé. Faites-le tourner ou zoomez.");
+    }
+});
+window.addEventListener("pagehide", () => { generation++; libererScene(); });

@@ -13,6 +13,7 @@
 <main>
     <header>
         <div><h1>AR Navigator</h1><p>Navigation à pied</p></div>
+        <a class="lien-monument" href="./monuments.html">Explorer la Tour Eiffel en 3D</a>
         <strong id="mode" class="mode">Mode réel</strong>
     </header>
     <p id="connexion" role="status" hidden>Hors connexion. Les services en ligne peuvent être indisponibles.</p>
@@ -26,6 +27,7 @@
                 <li><strong>Suivre la direction.</strong> « Activer la boussole » demande l’autorisation des capteurs et fait tourner la flèche selon l’orientation du téléphone. Tenez-le redressé, écran face à vous.</li>
                 <li><strong>Ouvrir la vue AR.</strong> Autorisez la caméra si le navigateur le demande. La flèche 3D indique la direction sur la vidéo; elle n’est pas fixée sur un objet réel. « Fermer » coupe la caméra. Cette fonction demande une page HTTPS sur smartphone.</li>
             </ol>
+            <p class="guide-note"><strong>Annonces vocales :</strong> activez-les avec le bouton prévu. Elles signalent le calcul du trajet, un écart, l’approche et une arrivée probable. Elles ne donnent pas d’instruction de virage.</p>
             <p class="guide-note"><strong>Pour découvrir l’interface sur ordinateur :</strong> « Lancer la démonstration » utilise une position et un trajet fictifs. « Pause » suspend ou reprend le déplacement, « Rejouer » repart du début et le curseur règle le cap simulé. Cette simulation ne teste pas le GPS, la boussole ni la caméra réels.</p>
             <p><strong>Diagnostic :</strong> consultez l’état des capteurs et des services. « Copier les logs » copie les événements sans adresse ni coordonnées; décochez la case pour arrêter la journalisation.</p>
         </div>
@@ -63,6 +65,10 @@
             <p id="statut-trajet" role="status">Choisissez une destination et démarrez le GPS.</p>
             <p id="resume-trajet" class="resume-trajet" hidden></p>
             <p id="fin-trajet" class="fin-trajet" role="status" hidden></p>
+            <div class="actions">
+                <button id="annonces-vocales" type="button" aria-pressed="false">Activer les annonces vocales</button>
+            </div>
+            <p id="annonces-statut" role="status">Les annonces vocales sont facultatives et désactivées au départ.</p>
             <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
             <p id="direction">Direction indisponible.</p>
             <p id="indication">Le guidage s’actualise avec la position et le cap du téléphone.</p>

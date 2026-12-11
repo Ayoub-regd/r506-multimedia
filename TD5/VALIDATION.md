@@ -1,6 +1,36 @@
 # Validation — AR Navigator TD5
 
-Date de cette validation : 11 décembre 2026 (Europe/Paris). Base avant les correctifs de cette série : `1c78ce654ac9fbb429d1275166d04c581bae91db`. Les résultats bruts sont conservés localement sous `logs/raw/`; ces logs sont ignorés par Git et exclus de l’archive de partage.
+Date de cette validation : 11 décembre 2026 (Europe/Paris). Base de travail : `823a552ae9392f78bb964a43bcdf69d0ddf0213c` (`main`). Les résultats bruts sont conservés localement sous `logs/raw/`; ces logs sont ignorés par Git et exclus de l’archive de partage. Des extraits expurgés de la recette finale et de la matrice sont ajoutés dans `docs/preuves/`.
+
+## Approfondissement local — recette finale
+
+Commande exécutée : `npm.cmd --prefix TD5/tests test` (le script appelle aussi `node lancer.mjs` puis `node lancer.mjs --avance`) — code de sortie **0**. Sorties exactes : `logs/raw/finale-suite-03.stdout.txt` et `logs/raw/finale-suite-03.stderr.txt` (stderr vide).
+
+- 15/15 tests unitaires réussis; le cas de charge effectue 500 projections sur un itinéraire de 1 000 segments en environ 21 ms dans Node.js 24.16.0 sur cet ordinateur.
+- 10 groupes Playwright de la suite de parcours et 8 groupes de la suite avancée réussis dans Chrome/Chromium 158.0.8127.108. Les scénarios avancés couvrent 500 fixes, timestamps périmés et callbacks GPS remplacés, changement de destination pendant une requête lente, visibilités et minuteries, démo en arrière-plan, 4 cycles AR, paysage, perte/restauration WebGL, fin de piste et reconnexion caméra, demande caméra résolue tardivement, fermeture pendant le chargement, modèle GLB réel, absence d’exception JavaScript.
+- Les réponses IGN, FOSSGIS et tuiles sont simulées/interceptées; aucun test de charge n’a été envoyé aux services publics.
+
+Deux exécutions intermédiaires ont échoué pendant le réglage de la nouvelle assertion GPS : `finale-suite-01` expirait parce que l’ancien test attendait qu’un fix reçu 60 secondes dans le passé remplace la position récente; le code l’ignore correctement. Le test vérifie maintenant que l’état reste inchangé pour ce fix retardé, puis avance l’horloge simulée pour vérifier l’étiquette « Mesure ancienne ». `finale-suite-02` s’arrêtait par `TypeError` car l’assertion Playwright appelait `assert.equal` alors que le helper du fichier est une fonction booléenne; la syntaxe a été corrigée. La troisième exécution complète passe.
+
+## Matrice navigateurs et compatibilité
+
+`node TD5/tests/lancer.mjs --matrice` — code 0; stdout `logs/raw/finale-matrice-01.stdout.txt`, stderr vide. Versions : Chromium 158.0.8127.108, Firefox 162.0 et WebKit Playwright 27.2. Les trois parcours de recherche/routage simulés passent. Le parcours mesure en headless environ 3 061 ms/20 ressources Chromium, 332 ms/31 ressources Firefox et 178 ms/10 ressources WebKit lors de cette exécution; les octets mesurables par Resource Timing sont 70 939 pour chaque navigateur. Ces mesures localhost, caches et ressources cross-origin ne sont pas directement comparables à un chargement GitHub Pages ou téléphone.
+
+Une exécution de matrice a signalé `carteInitialisee=false` pour WebKit, sans capturer les réponses CDN. Diagnostic ciblé `node TD5/tests/lancer.mjs --matrice --webkit` — code 0; stdout `logs/raw/finale-webkit-reprise-02.stdout.txt`, stderr vide : Leaflet CSS/JS et les deux icônes ont tous répondu HTTP 200, la carte a été initialisée. Le défaut de la première exécution n’a donc pas de cause confirmée; il n’est pas attribué à WebKit. Dans le test ciblé, WebKit Playwright ne fournit pas `mediaDevices/getUserMedia` ni `SpeechRecognition`, et `permissions.query` refuse ces noms. L’application conserve la carte, le formulaire textuel et les fonctions 2D. **WebKit Playwright n’est pas un iPhone ni une validation Safari iOS.**
+
+## Mesures de rendu 3D, ressources et ergonomie
+
+Le test réel `node TD5/tests/lancer.mjs --monument` a chargé le GLB avec Babylon.js 8.32.0 dans Chromium headless; les scénarios avancés l’ont aussi rechargé avec le vrai moteur. Fichier 3D : 1 593 236 octets, SHA-256 `CEE63BDA7EEC9A00E98FE00897C250491416522F8358E6919DFCD5F9FC8591F3`. Le modèle et les deux bibliothèques représentent 2 746 201 octets de transfert mesurables au premier chargement observé. Après optimisation de cache, 50 sélections locales ont pris 43–76 ms (médiane 55 ms) et n’ont effectué qu’une requête GLB. Avant le cache, le scénario de trois rechargements de page avait quatre transferts GLB et 7 526 564 octets visibles; ces protocoles de test diffèrent, donc seule la réduction du nombre de téléchargements par sélection répétée est attribuable au cache, pas une accélération absolue de chargement.
+
+Sur Chromium headless, la cadence mesurée était de 166 callbacks `requestAnimationFrame`/s, soit 664 appels de dessin WebGL/s dans ce banc. Ce nombre n’est pas un FPS mobile. Après GC forcé, le heap JavaScript est passé de 14 167 164 à 15 083 944 octets entre les points « après libération » du test de 50 cycles (+916 780 octets). C’est un signal de surveillance, pas la preuve d’une fuite : JIT, cache et contexte moteur peuvent conserver de la mémoire, et la mémoire GPU n’est pas mesurée.
+
+Le parcours d’ergonomie a mesuré 44 px de haut pour tous les boutons visibles et contrôles de zoom des navigateurs testés, sans bouton sans nom accessible. Les vues mobiles 390 × 844 et bureau 1 365 × 900 ne débordent pas horizontalement dans le test. Ratios calculés avec la formule relative de luminance WCAG depuis les couleurs CSS : texte `#102b33` sur `#eaf3f1` 13,13:1; accent `#006451` sur blanc 7,14:1; texte secondaire `#355a57` sur `#eaf3f1` 6,76:1; message `#594100` sur `#fff3d4` 8,72:1. Cela examine les combinaisons déclarées, pas chaque état de carte ou chaque rendu d’écran.
+
+## Ajouts fonctionnels et limites
+
+SpeechSynthesis est opt-in, désactivable, sans répétition sur un état GPS inchangé; l’annonce parle seulement du trajet calculé, de l’écart, de l’approche et de l’arrivée probable. La logique est testée avec un moteur vocal simulé. La voix réellement entendue, son volume et son comportement écran verrouillé restent à tester sur téléphone.
+
+`monuments.html` est un prototype distinct de la navigation. Son catalogue contient uniquement une Tour Eiffel stylisée CC0, avec zoom/rotation. Aucune reconnaissance visuelle automatique, bibliothèque universelle ou insertion du modèle dans la caméra n’est livrée.
 
 ## Tests automatisés réellement exécutés
 
@@ -28,15 +58,15 @@ Les sorties réelles détaillées et horodatées sont sous `logs/raw/` et réfé
 ## Affichage et publication observés
 
 - Playwright a contrôlé l’absence de débordement horizontal aux huit largeurs indiquées. Des captures locales ont aussi été prises à 390 × 844 (mobile) et 1280 px (ordinateur), puis inspectées visuellement; la carte, le panneau de recherche, le guide et le guidage sont lisibles.
-- L’index public `https://ayoub-regd.github.io/r506-multimedia/` et la page `https://ayoub-regd.github.io/r506-multimedia/TD5/` ont répondu HTTP 200. Les liens du TD5 figurent déjà dans l’index et le README racine.
-- Après le push autorisé, vérifier que les deux URL publiques répondent et que le HTML/JavaScript servi contient le bouton vocal, le garde d’identité de session et la limite de confirmation GPS de 15 000 ms. Les résultats HTTP et marqueurs effectivement observés sont consignés dans le rapport de publication joint à l’archive Drive finale.
+- **Preuve historique, déploiement antérieur :** l’index `https://ayoub-regd.github.io/r506-multimedia/` et la page `https://ayoub-regd.github.io/r506-multimedia/TD5/` avaient répondu HTTP 200 lors d’une recette précédente. Ces réponses ne prouvent pas que les fichiers ajoutés dans la présente série étaient servis.
+- **Série actuelle avant publication :** la suite automatisée locale et la matrice ci-dessus portent sur le code de cette série, mais n’attestent pas le contenu du site public. Le commit et le push autorisés sont en cours de préparation; les réponses HTTP des pages et des ressources de cette nouvelle version seront consignées après le push, sans les confondre avec la preuve historique.
 
 ## Limites et essais encore nécessaires
 
 - Utiliser GitHub Pages en HTTPS sur un Android récent avec Chrome et un iPhone avec Safari : autorisations réelles GPS/caméra/capteurs, sélection de la caméra arrière, orientation portrait/paysage, stabilité du compas et libération de la caméra.
 - Parcourir réellement un itinéraire à pied, vérifier le comportement du GPS en rues parallèles ou en perte de signal, puis arrêter et redémarrer les modes.
 - Tester la commande vocale avec l’API native d’un appareil. Selon le navigateur, l’audio peut être envoyé à son service distant; l’interface l’indique. Les résultats vocaux dépendent aussi du géocodeur IGN.
-- Aucun modèle détaillé de monument ni ancrage visuel 3D n’est inclus. La flèche AR est une indication directionnelle qui n’est pas fixée dans le monde réel. Voir `docs/SOURCES.md` pour l’étude des options et les contraintes de licence/WebXR.
+- Un GLB stylisé de la Tour Eiffel est inclus dans un prototype distinct; il n’est pas ancré à sa position réelle ni connecté à la caméra de navigation. La flèche AR principale demeure une indication directionnelle sans ancrage dans le monde réel. Voir `docs/SOURCES.md`.
 - Le suivi de progression est une estimation GPS. La durée OSRM est estimée; l’itinéraire dépend des données OSM et doit être vérifié sur place. Si OSRM ne rejoint pas précisément le point demandé, l’application signale le segment final non routé.
 
 ## Rejouer les tests
@@ -53,4 +83,4 @@ npm test
 
 ## État Git
 
-La série est destinée à `main`; les changements de code et tests sont limités à `TD5/`. La vérification du SHA local, de `origin/main` et de la propreté Git intervient après le commit et le push autorisés; le résultat final est inclus dans le rapport de publication de l’archive Drive.
+Le HEAD observé est `823a552ae9392f78bb964a43bcdf69d0ddf0213c` sur `main`. Les changements de code et tests de cette série sont limités à `TD5/`; TD1–TD4, `index.html` racine et `README.md` racine ne sont pas modifiés. Aucun commit ni push n’a été effectué.

@@ -1,6 +1,25 @@
 # Audit des anomalies et limites
 
-Date : 11 décembre 2026. Audit ciblé sur la progression, la fin du trajet calculé, l’orientation et la libération des ressources. Les constats s’appuient sur les tests cités; les essais matériels restent à faire.
+Date : 11 décembre 2026. Audit du code TD5, de la progression GPS, des requêtes asynchrones, de la caméra/WebGL, de la synthèse vocale, du prototype 3D et de l’interface. Les constats reproduits et les scénarios sont distingués des limites non mesurables sans téléphone.
+
+## Synthèse de gravité
+
+| Gravité | Constat | Emplacement et reproduction | État |
+|---|---|---|---|
+| Moyenne, corrigée | Une piste caméra terminée restait référencée comme active. Après la perte du flux, un retour au premier plan ne redemandait pas la caméra. | `ar.js`, callback `MediaStreamTrack.ended`; reproduit dans le scénario AR simulé de `tests/avances.mjs` par terminaison de piste puis masquage/retour. | La référence est vidée et `video.srcObject` est détaché. La demande caméra reprend au retour au premier plan; test final à relancer avec la suite complète. |
+| Moyenne, corrigée antérieurement | `onend` d’une ancienne session SpeechRecognition réinitialisait les contrôles d’une nouvelle session après une erreur et un redémarrage. | `app.js`, callback vocal; reproduction `TD5-20261211-VOICE-REPRO-01` et parcours Playwright. | Tous les callbacks vérifient l’identité de l’instance active. |
+| Moyenne, corrigée antérieurement | Un deuxième fix GPS reçu dix minutes après le premier pouvait confirmer un retour arrière ancien. | `navigation.mjs`, progression; reproduction `TD5-20261211-GPS-REPRO-01`. | Confirmation bornée à 15 s; interruption/horodatage invalide réinitialisent la paire. |
+| Faible, corrigée dans le banc de test | Le test caméra classait les pistes selon l’ordre des réponses, alors qu’un flux différé est créé après le second flux. | `tests/avances.mjs`, scénario de réponse différée; échec `continuation-avance-01.stderr.txt`. | Le test identifie chaque piste par le numéro de requête, puis passe. Ce n’était pas un défaut applicatif. |
+| Faible, observée | Le prototype 3D conserve un modèle GLB en mémoire jusqu’au départ de la page afin d’éviter des téléchargements répétés. | `monuments.js`, `AssetContainer`; 50 sélections locales, heap JS forcé après GC. | Choix borné à un asset; croissance après 50 cycles observée à environ 0,92 Mo, sans preuve suffisante d’une fuite. Ressources GPU non mesurées. |
+
+### Autres catégories examinées
+
+- **Concurrence et réseau :** les résultats IGN et routed-foot sont protégés par `AbortController` et une vérification d’identité avant mutation de l’interface. Une destination remplacée pendant une réponse lente conserve la nouvelle route. Les erreurs HTTP, réseau/CORS, délai, JSON invalide, réponse périmée et disponibilité partielle IGN sont simulées dans Playwright. Pas de requête à chaque événement GPS.
+- **Position et route :** les timestamps plus anciens sont rejetés; la géométrie GeoJSON `[longitude, latitude]` est convertie explicitement en `{ lat, lng }`. La progression utilise une fenêtre locale et une confirmation pour les sauts/retours. Les tests couvrent 500 mesures et un tracé de 1 000 segments, intersections, superposition, dérive, hors-route, fin OSRM décalée et changement de destination. Les routes avec géométrie extrême et données OSM erronées restent un risque inhérent.
+- **Minuteries, événements et rendu :** un intervalle d’actualisation unique est arrêté sur `pagehide` et lorsque le document est masqué, puis repris au premier plan. La démo s’arrête à sa fin ou sur fermeture. Babylon stoppe sa boucle en arrière-plan, à la perte de contexte et à la fermeture; scène, moteur et pistes sont détruits. Les scénarios simulent quatre cycles d’ouverture/fermeture, paysage, perte/restauration WebGL, fin de piste, réponse caméra différée et fermeture en cours d’initialisation.
+- **Code mort et sécurité :** aucune utilisation de `eval` ou d’insertion HTML dynamique identifiée dans les chemins examinés; les libellés dynamiques sont insérés en texte. Les hôtes de requêtes sont fixés à IGN et FOSSGIS et les recherches sont encodées comme paramètres. Aucune clé secrète n’est requise. Les bibliothèques CDN sont épinglées à une version, mais sans SRI : une compromission du CDN reste un risque de chaîne d’approvisionnement. Les logs expurgent les coordonnées et termes de recherche.
+- **Compatibilité :** Chromium, Firefox et WebKit Playwright chargent la carte et les scénarios simulés. Dans cette version de WebKit, `mediaDevices/getUserMedia` et SpeechRecognition sont absents; les états de permission n’y sont pas interrogeables. La carte et la navigation restent disponibles, la saisie manuelle et le rendu 2D fournissent le repli. WebKit Playwright n’est pas Safari sur iPhone.
+- **Accessibilité et ergonomie :** tests responsive de 320 à 1 280 px, aucun débordement horizontal constaté sur les largeurs de recette; boutons principaux et contrôles de zoom mesurés à 44 px de haut, libellés accessibles présents et commandes 3D utilisables au clavier. Contrastes principaux calculés sur les couleurs déclarées dans CSS; ce contrôle n’est pas une étude utilisateur. Le parcours de base demande 3 actions après chargement avec sélection manuelle (démarrer GPS, choisir point, calculer) ou 4 via recherche (démarrer GPS, rechercher, choisir résultat, calculer); les permissions et le temps de saisie s’ajoutent.
 
 ## Progression, retours et croisements
 
@@ -26,7 +45,7 @@ Le module de navigation teste les caps cardinaux, le passage 359°/0°, le cap f
 
 ## Caméra, WebGL et libération
 
-Les tests navigateur simulent le flux caméra, le refus de permission, la libération des pistes, la destruction du moteur Babylon et le secours 2D lorsque Babylon ou WebGL est indisponible. Chromium a chargé la dépendance Babylon pendant ces scénarios. Cela ne valide pas les permissions ou performances d’un appareil mobile réel.
+Les tests navigateur simulent le flux caméra, le refus de permission, la fin d’une piste, sa reconnexion au retour au premier plan, la libération des pistes, la destruction du moteur Babylon et le secours 2D lorsque Babylon ou WebGL est indisponible. Chromium a chargé la dépendance Babylon pendant ces scénarios. Cela ne valide pas les permissions ou performances d’un appareil mobile réel.
 
 ## Géocodage de monuments et voix
 
@@ -50,8 +69,8 @@ L’index IGN par défaut cible les adresses; l’index `poi` renvoie des lieux 
 
 ## Étude 3D
 
-Aucun modèle de monument détaillé ni ancrage géographique n’est intégré. Les sources et limites de licence, couverture et compatibilité sont dans `SOURCES.md`. La flèche reste une indication directionnelle 3D non ancrée.
+Un prototype isolé charge un GLB stylisé CC0 de Tour Eiffel dans Babylon.js. Il est interactif par rotation et zoom, et n’est ni géoréférencé ni connecté au flux caméra de navigation. Le catalogue ne contient qu’un modèle. Les options de moteur/données et l’analyse de reconnaissance visuelle sont dans `SOURCES.md`.
 
 ## Défauts historiques et état final
 
-Les échecs initiaux ont été conservés dans les sorties brutes locales, ignorées par Git. Des extraits expurgés figurent dans `preuves/`. Les corrections et relances sont datées dans `JOURNAL.md`; la suite finale est consignée dans `../VALIDATION.md`.
+Les échecs initiaux et le scénario avancé de réponse caméra différée sont conservés dans les sorties brutes locales, ignorées par Git. Le dernier échec de ce scénario provenait d’un indexage incorrect des pistes dans le test; le correctif du banc et la relance réussie sont consignés dans `JOURNAL.md`. Les résultats finaux après le dernier changement caméra doivent être confirmés par la recette finale décrite dans `../VALIDATION.md`.

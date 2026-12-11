@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; --encre: #102b33; --fond: #eaf3f1; --accent: #006451; --trait: #b7cfca; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 1rem/1.5 system-ui, sans-serif; }
+main { width: min(100%, 70rem); margin: auto; padding: clamp(.7rem, 3vw, 2rem); }
+header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.6rem); line-height: 1.15; }
+header p, .aide, .provenance { color: #355a57; }
+a { color: var(--accent); }
+section { background: white; border: 1px solid var(--trait); border-radius: 1rem; padding: 1rem; margin-top: 1rem; }
+section, form { display: grid; align-content: start; gap: .7rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+button, input { min-height: 44px; padding: .45rem .7rem; border: 1px solid var(--trait); border-radius: .55rem; background: white; color: inherit; font: inherit; }
+button { cursor: pointer; font-weight: 650; }
+button:disabled { opacity: .58; cursor: default; }
+button:hover:not(:disabled), a:hover { outline: 2px solid #08795e; outline-offset: 2px; }
+input[type="search"] { flex: 1; min-width: 10rem; }
+:focus-visible { outline: 3px solid #08795e; outline-offset: 2px; }
+#resultats { padding: 0; margin: 0; list-style: none; }
+#resultats button { width: 100%; text-align: left; }
+.limite { padding: .6rem .7rem; border-radius: .55rem; background: #fff3d4; color: #594100; }
+.scene { position: relative; min-height: min(67vh, 39rem); border-radius: .75rem; overflow: hidden; background: radial-gradient(circle at 50% 42%, #476d72, #14242c 78%); }
+canvas { display: block; width: 100%; height: min(67vh, 39rem); outline: none; touch-action: none; }
+#etat-scene { position: absolute; left: .7rem; right: .7rem; bottom: .7rem; padding: .5rem .7rem; color: white; background: #11292eee; border-radius: .5rem; pointer-events: none; }
+.commandes button { flex: 1 1 9rem; }
+.aide, .provenance { font-size: .9rem; }
+code { overflow-wrap: anywhere; }
+@media (max-width: 520px) { header { align-items: flex-start; flex-direction: column; } .scene, canvas { min-height: 55vh; height: 55vh; } }
