@@ -85,3 +85,29 @@ npm test
 ## État Git
 
 Le commit de cette série est `098948fc3a4e76e182cb9a32741961cff0daaf34` sur `main`, poussé vers `origin/main`. Les changements sont limités à `TD5/`; TD1–TD4, `index.html` racine et `README.md` racine ne sont pas modifiés.
+
+## Campagne ciblée depuis la base `5aa76fcd0212624ed8d0a94772ee5be893858b8a`
+
+Cette campagne ne répète pas la recette générale. La recette Pages interroge la version publiée existante; les corrections testées ensuite sont locales et non publiées. Les requêtes IGN, OSRM, GPS, caméra et capteurs sont interceptées ou simulées dans Playwright; le chargement de la page GitHub Pages et des bibliothèques CDN constitue le volet distant. Aucune charge de test n’a été envoyée aux services IGN/OSRM.
+
+| Contrôle ciblé | Résultat observé |
+|---|---|
+| Recette sur GitHub Pages | `node TD5/tests/lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/'` : code 0, 10 groupes fonctionnels. IGN, OSRM, GPS, permissions, caméra et orientation sont simulés/interceptés; le site publié est réellement chargé. |
+| Cache monuments et GLB retardé | Une reproduction sur le site publié a confirmé le défaut : après la recherche sans modèle « Colisée », masquer puis réafficher l’onglet affichait à tort un succès et réactivait une boucle. La correction locale conditionne la reprise à la présence effective d’un modèle ajouté à la scène. `--monument-cible` passe : état sans résultat stable, 0 boucle; deux sélections pendant des téléchargements GLB différés se terminent avec le seul modèle courant et une boucle. Le test existant `--monument` passe également. |
+| Fuzz mathématique et données | Graine `0x5eed5eed`, 10 000 entrées déterministes (6 000 valides, 4 000 rejetées), 3 000 géométries dégénérées; 13/13 tests passent. Le fuzz initial a reproduit `NaN` pour deux caps finis proches de `Number.MAX_VALUE`; la normalisation préalable de chaque angle et une assertion de régression corrigent le cas. |
+| Mutations ciblées | 10 mutants temporaires couvrant angles, signe Babylon, bornes de coordonnées, axes GeoJSON, rayon terrestre, segments dégénérés, choix de branche et délai GPS. Les 10 sont tués par les tests (mutation score 10/10). Le runner supprime son arbre temporaire; aucun mutant n’est conservé. |
+| Réponses malformées et affichage | Tests locaux : schémas IGN incorrects, coordonnées hors limites, OSRM malformé, réponse obsolète, erreurs HTTP/réseau, texte HTML hostile rendu inerte, et diagnostics expurgés des requêtes, adresses et coordonnées; code 0. |
+| Transitions GPS/AR/monuments | Bouton précédent et suivant entre pages : watcher GPS arrêté, piste caméra arrêtée, moteur Babylon détruit, aucune boucle persistante; reprise explicite sans GPS ou caméra obsolète. `--transitions-ciblees` : code 0. Les appareils et flux sont simulés. |
+| Clavier et captures | Tab/Entrée permet d’atteindre la recherche, le résultat et le prototype; anneau de focus visible (`3px solid`), aucune erreur JavaScript ni débordement horizontal constatés. Quatre captures de référence (application et monument, 1365×900 et 390×844) sont incluses dans l’archive Drive 10. |
+
+Le contrôle de captures a d’abord échoué deux fois avant le chargement de l’application (`page.goto` HTTP 404, code 1) à cause d’un mélange de séparateurs Windows dans le serveur statique temporaire. Après normalisation de sa racine par `path.resolve()`, la même vérification a passé (code 0). Ce défaut appartenait au banc de test, pas à l’application.
+
+État historique à la fin de la campagne ciblée, avant la consolidation de publication : `HEAD` était `5aa76fcd0212624ed8d0a94772ee5be893858b8a` et les correctifs étaient locaux. La validation de la présente livraison et les résultats GitHub Pages sont conservés dans le journal d’exécution et l’archive de livraison.
+
+## Recette consolidée et vérification du détecteur
+
+Commande consolidée exécutée une seule fois : `npm.cmd --prefix TD5/tests test`. Résultat : **16/16 tests unitaires/fuzz**, toutes les mutations individuelles donnent un échec d’assertion, les parcours Playwright standard/avancé terminent, Babylon.js 8.32.0 charge le GLB, et les parcours 3D ciblé et transitions passent. La recette complète a stderr vide et code 0; stdout intégral dans `logs/raw/final-consolidee.stdout.txt`.
+
+Le stdout de cette exécution indique à tort `MUTATION_SCORE=0/10` malgré les dix lignes `détectée=OUI`. La cause est une coquille d’identifiant dans l’agrégat du score, pas un échec de détection. Correction du champ et ajout d’une assertion qui fait échouer le runner si le score n’est pas 10/10. Vérification ciblée du runner corrigé : probes assertion/TypeError/erreur de démarrage correctement classés, 10/10 mutants détectés, code 0. La recette complète n’a pas été relancée; cette séparation entre un seul lancement consolidé et la confirmation du correctif est consignée dans `docs/COMMANDES.md`.
+
+L’application et les réponses IGN/OSRM/GPS/appareils de la recette sont simulées, sauf téléchargement réel des bibliothèques Babylon depuis jsDelivr et du GLB depuis le serveur local. Les mesures de rendu Chromium headless ne constituent pas une mesure de smartphone ni de mémoire GPU.

@@ -3,7 +3,7 @@ const radians = angle => angle * Math.PI / 180;
 const degres = angle => angle * 180 / Math.PI;
 
 export const normaliser = angle => ((angle % 360) + 360) % 360;
-export const angleRelatif = (direction, cap) => normaliser(direction - cap + 180) - 180;
+export const angleRelatif = (direction, cap) => normaliser(normaliser(direction) - normaliser(cap) + 180) - 180;
 export const rotationBabylon = angle => Number.isFinite(angle) ? -radians(angle) : null;
 export function pointValide(point) {
     return Number.isFinite(point?.lat) && Math.abs(point.lat) <= 90

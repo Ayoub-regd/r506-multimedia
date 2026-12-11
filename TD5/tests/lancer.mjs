@@ -6,6 +6,8 @@ import verifier from "./parcours.mjs";
 import verifierAvance from "./avances.mjs";
 import verifierCompatibilite from "./compatibilite.mjs";
 import verifierMonument from "./monument.mjs";
+import verifierMonumentsCibles from "./monuments-cibles.mjs";
+import verifierTransitions from "./transitions-ciblees.mjs";
 
 const racine = resolve(import.meta.dirname, "..");
 const prefixe = "/r506-multimedia/TD5/";
@@ -84,7 +86,9 @@ try {
             browser = await chromium.launch();
         }
         console.log("[TEST] Navigateur " + browser.browserType().name() + " " + browser.version() + ".");
-        const resultats = process.argv.includes("--monument") ? await verifierMonument(browser, base)
+        const resultats = process.argv.includes("--transitions-ciblees") ? await verifierTransitions(browser, base)
+            : process.argv.includes("--monument-cible") ? await verifierMonumentsCibles(browser, base)
+            : process.argv.includes("--monument") ? await verifierMonument(browser, base)
             : process.argv.includes("--avance") ? await verifierAvance(browser, base) : await verifier(browser, base);
         for (const resultat of resultats) console.log("[TEST]", resultat);
     }

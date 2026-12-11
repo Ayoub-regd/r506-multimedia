@@ -1,5 +1,12 @@
 # Changements TD5
 
+## Consolidation des tests et livraison — 11 décembre 2026
+
+- `npm test` lance maintenant en une commande les tests unitaires, le fuzz à graine fixe, dix mutations temporaires, les parcours Playwright, les tests 3D avec le GLB, les cas de chargement GLB retardé et les transitions entre pages.
+- Le runner générique `tests/mutation-runner.mjs` fonctionne sans chemin personnel. Il compte seulement les `AssertionError` comme mutants détectés; les exceptions et échecs de processus font échouer la suite. Des probes valident cette séparation.
+- Le test consolidé a identifié une coquille dans l’agrégation du score de mutations. Correction suivie d’un test ciblé du runner : 10/10 mutations détectées. La recette consolidée, demandée une seule fois, n’a pas été relancée.
+- Correctifs mathématiques et de rendu 3D de la campagne ciblée inclus dans la publication autorisée; preuve de publication Pages par comparaison SHA-256 conservée avec les résultats de cette livraison.
+
 ## Audit et enrichissements — 11 décembre 2026
 
 - Annonces SpeechSynthesis activables séparément; états annoncés une seule fois à l’entrée, audio obsolète annulé, aucun guidage de virage généré.

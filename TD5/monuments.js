@@ -15,6 +15,7 @@ let conteneur = null;
 let camera = null;
 let boucle = null;
 let boucleActive = false;
+let modeleAffiche = false;
 
 function normaliser(texte) {
     return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR").trim();
@@ -52,6 +53,7 @@ function chargerBabylon() {
 function libererModele() {
     if (boucleActive && moteur) moteur.stopRenderLoop(boucle);
     boucleActive = false;
+    modeleAffiche = false;
     // Le seul modèle du catalogue reste en cache pendant cette page. On le
     // détache pour une nouvelle recherche, puis on le libère à pagehide.
     conteneur?.removeAllFromScene();
@@ -114,6 +116,7 @@ async function afficherModele(monument) {
             conteneur = asset;
         }
         conteneur.addAllToScene();
+        modeleAffiche = true;
         const limites = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
         for (const mesh of conteneur.meshes) {
             if (!mesh.getTotalVertices?.()) continue;
@@ -186,7 +189,7 @@ document.addEventListener("visibilitychange", () => {
         moteur.stopRenderLoop(boucle);
         boucleActive = false;
         etatScene("Rendu suspendu pendant que l’onglet est en arrière-plan.");
-    } else if (!document.hidden && conteneur && !boucleActive) {
+    } else if (!document.hidden && modeleAffiche && conteneur && !boucleActive) {
         moteur.resize();
         moteur.runRenderLoop(boucle);
         boucleActive = true;

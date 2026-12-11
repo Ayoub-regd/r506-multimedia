@@ -32,6 +32,9 @@ test("passage par zéro et rotation relative", () => {
     assert.equal(angleRelatif(0, 359), 1);
     assert.equal(angleRelatif(359, 0), -1);
     assert.equal(angleRelatif(180, 0), -180);
+    assert.ok(Number.isFinite(angleRelatif(Number.MAX_VALUE, -Number.MAX_VALUE)));
+    assert.ok(angleRelatif(Number.MAX_VALUE, -Number.MAX_VALUE) >= -180);
+    assert.ok(angleRelatif(Number.MAX_VALUE, -Number.MAX_VALUE) < 180);
 });
 test("capteur absolu, cap Safari, orientation relative et précision invalide", () => {
     const cap = (alpha, beta, gamma) => capAppareil({ absolute: true, alpha, beta, gamma });

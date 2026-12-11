@@ -52,13 +52,14 @@ La page indépendante [Monuments en 3D](monuments.html) contient un prototype li
 
 ## Tests reproductibles
 
-Dans PowerShell, depuis la racine du dépôt :
+Depuis PowerShell à la racine du dépôt :
 
 ```powershell
-Set-Location .\TD5\tests
-npm ci
-npm test
+npm.cmd --prefix TD5/tests ci
+npm.cmd --prefix TD5/tests test
 ```
+
+`npm test` est la recette consolidée unique : tests unitaires et fuzz (graine fixe), mutations dans des copies temporaires, parcours Playwright standard et avancé, chargement réel du GLB, régression cache/chargements 3D retardés et transitions entre pages. Le runner compte un mutant comme détecté seulement si Node rapporte un `AssertionError`/`ERR_ASSERTION`; une erreur d’exécution ou de lancement fait échouer la recette.
 
 Le lanceur sert l’application sous le chemin de projet `/r506-multimedia/TD5/`, démarre un serveur HTTP local sur un port libre, lance le navigateur, puis ferme le serveur. Cela contrôle les références relatives utilisées par GitHub Pages sans modifier l’index racine. Aucune fenêtre de serveur séparée ne reste à lancer.
 
@@ -66,11 +67,11 @@ Sous Windows, le lanceur utilise Chrome s’il est installé. Sinon, installez C
 
 Pour les calculs seuls, utiliser `node --test navigation.test.mjs`. Les tests navigateur automatisent les services externes par interception, sauf le chargement de Leaflet et le scénario du moteur Babylon.js réel. Les tests de permissions et de flux caméra sont simulés. Le journal de validation détaille les essais en ligne et les vérifications matérielles restantes.
 
-La recette avancée se lance avec `node TD5/tests/lancer.mjs --avance`; la matrice navigateur avec `node TD5/tests/lancer.mjs --matrice`; le test de performance/chargement du modèle réel avec `node TD5/tests/lancer.mjs --monument`. Ces scénarios n’envoient pas de charge répétée à IGN, OSRM ou aux serveurs de tuiles. Les limites des mesures headless sont documentées dans `VALIDATION.md`.
+Pour lancer séparément une suite durant le développement : `node TD5/tests/lancer.mjs --avance`, `node TD5/tests/lancer.mjs --monument`, `node TD5/tests/lancer.mjs --monument-cible` ou `node TD5/tests/lancer.mjs --transitions-ciblees`. Ces scénarios n’envoient pas de charge répétée à IGN, OSRM ou aux serveurs de tuiles. Les limites des mesures headless sont documentées dans `VALIDATION.md`.
 
 ## Publication GitHub Pages
 
-La version précédemment publiée est accessible à https://ayoub-regd.github.io/r506-multimedia/TD5/. Les ajouts de cette série (annonces vocales, prototype de monument et corrections de cycle caméra) restent dans le répertoire de travail tant qu’aucun commit et push explicites ne sont autorisés. L’index et le README racine contiennent déjà les liens du TD5 et ne sont pas modifiés dans cette série.
+L’application publiée est accessible à https://ayoub-regd.github.io/r506-multimedia/TD5/. Pour une livraison, la version de GitHub Pages doit être vérifiée par téléchargement des modules JavaScript puis comparaison de leurs empreintes SHA-256 avec les fichiers du commit. Le contrôle et son résultat pour la présente livraison sont conservés dans les preuves associées. L’index et le README racine contiennent déjà les liens TD5 et ne sont pas modifiés.
 
 ## Documentation du TD5
 

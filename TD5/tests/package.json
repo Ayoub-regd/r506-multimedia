@@ -3,10 +3,13 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "test": "node --test navigation.test.mjs annonces.test.mjs && node lancer.mjs && node lancer.mjs --avance",
+        "test": "node --test navigation.test.mjs annonces.test.mjs fuzz.test.mjs && node mutation-runner.mjs && node lancer.mjs && node lancer.mjs --avance && node lancer.mjs --monument && node lancer.mjs --monument-cible && node lancer.mjs --transitions-ciblees",
         "test:avance": "node --test navigation.test.mjs annonces.test.mjs && node lancer.mjs --avance",
         "test:matrice": "node lancer.mjs --matrice",
-        "test:monument": "node lancer.mjs --monument"
+        "test:monument": "node lancer.mjs --monument",
+        "test:monument-cible": "node lancer.mjs --monument-cible",
+        "test:transitions-ciblees": "node lancer.mjs --transitions-ciblees",
+        "test:fuzz": "node --test navigation.test.mjs fuzz.test.mjs"
     },
     "devDependencies": {
         "playwright": "1.66.0"

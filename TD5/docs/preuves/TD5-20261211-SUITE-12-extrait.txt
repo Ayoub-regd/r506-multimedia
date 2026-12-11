@@ -22,3 +22,64 @@ stdout (extrait exact de logs/raw/finale-suite-03.stdout.txt) :
 stderr : vide (0 octet)
 Code de sortie : 0
 Portée : 15 tests unitaires, 10 groupes Playwright de parcours et 8 groupes Playwright avancés. Les services réseau et appareils sont simulés; ce résultat n’est pas un essai physique.
+
+--- Campagne ciblée reprise sur base 5aa76fcd0212624ed8d0a94772ee5be893858b8a ---
+
+Commande : node --test TD5/tests/navigation.test.mjs TD5/tests/fuzz.test.mjs
+Entrée : 10 000 cas déterministes, graine 0x5eed5eed; 6 000 valides, 4 000 rejetés, 3 000 géométries dégénérées.
+stdout (extrait) :
+[TEST] FUZZ seed=0x5eed5eed entrées=10000 valides=6000 rejetées=4000 géométries dégénérées=3000.
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+stderr : vide (0 octet)
+Code de sortie : 0
+
+Commande : node TD5/tests/lancer.mjs --monument-cible
+Entrée : choix Colisée sans modèle, changement de visibilité, deux chargements GLB différés.
+stdout :
+[TEST] CACHE_COLISEE_HIDDEN_RETURN=PASS avant={"etat":"Aucun modèle correspondant dans le catalogue pilote.","boucles":0} après={"etat":"Aucun modèle correspondant dans le catalogue pilote.","boucles":0}
+[TEST] SELECTIONS_RAPIDES_GLB_RETARDE=PASS requetes=2 final={"etat":"Modèle chargé. Faites-le tourner ou zoomez.","boucles":1}
+[TEST] PAGE_ERRORS=[]
+stderr : vide (0 octet)
+Code de sortie : 0
+
+Commande : node "$env:TEMP\td5-mutation-runner.mjs" (répertoire temporaire normalisé pour ne pas divulguer le nom du compte Windows)
+Entrée : 10 mutations mathématiques, géométriques et GPS dans des copies temporaires.
+stdout : MUTATION_SCORE=10/10; chaque mutant détecté (invocations tests code 1).
+stderr : vide (0 octet)
+Code de sortie du runner : 0
+
+Commandes Playwright supplémentaires :
+- node TD5/tests/lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' — 10 groupes, code 0; API et appareils simulés/interceptés, site publié réellement chargé.
+- node TD5/tests/lancer.mjs — malformations IGN/OSRM, HTML hostile inerte et diagnostics expurgés; code 0.
+- node TD5/tests/lancer.mjs --transitions-ciblees — GPS/AR simulés libérés au précédent/suivant; code 0.
+- node "$env:TEMP\td5-keyboard-screenshots.mjs" — Tab/Entrée, focus visible, PAGE_ERRORS=[], KEYBOARD_SCREENSHOT_CHECK=PASS; code 0. Captures bureau/mobile (1365×900, 390×844) intégrées à l’archive Drive 10. Les chemins locaux de sortie ont été expurgés.
+
+Les sorties brutes correspondantes restent sous logs/raw/ en local et sont exclues de l’archive. Les modifications postérieures à la base ci-dessus n’ont ni commit ni push; elles ne sont pas dans la version Pages testée.
+
+--- Recette consolidée et runner de mutations ---
+
+Commande consolidée exécutée une seule fois : npm.cmd --prefix TD5/tests test
+Entrées : fuzz local seed=0x5eed5eed (10 000 cas); dix mutations dans des copies temporaires; fixtures IGN/OSRM/GPS/caméra; GLB TD5 et dépendance Babylon.js 8.32.0.
+stdout (extrait fidèle) :
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+[TEST] MUTATION_CLASSIFIER=PASS assertionExit=1 runtimeExit=1
+[TEST] MUTATION_01=normalisation-identite exit=1 classification=echec-assertion détectée=OUI
+[TEST] MUTATION_10=confirmation-gps-dix-minutes exit=1 classification=echec-assertion détectée=OUI
+[TEST] MUTATION_SCORE=0/10
+[TEST] CACHE_COLISEE_HIDDEN_RETURN=PASS avant={"etat":"Aucun modèle correspondant dans le catalogue pilote.","boucles":0} après={"etat":"Aucun modèle correspondant dans le catalogue pilote.","boucles":0}
+[TEST] SELECTIONS_RAPIDES_GLB_RETARDE=PASS requetes=2 final={"etat":"Modèle chargé. Faites-le tourner ou zoomez.","boucles":1}
+[TEST] Bouton précédent entre navigation et monuments; GPS et caméra simulés, moteurs Babylon, boucles et minuteur libérés.
+stderr : vide (0 octet)
+Code de sortie : 0
+
+Analyse : le score agrégé 0/10 était un défaut de reporting (identifiant du champ accentué incohérent); les dix résultats individuels étaient classés comme échecs d’assertion. Ce défaut a été corrigé et une garde interdit maintenant un score partiel.
+
+Commande de confirmation après correction, seule la sous-suite mutations a été relancée : node TD5/tests/mutation-runner.mjs
+stdout : MUTATION_CLASSIFIER=PASS; dix classifications echec-assertion; MUTATION_SCORE=10/10.
+stderr : vide (0 octet)
+Code de sortie : 0
+Limite : les autres suites complètes ne sont pas relancées après cette correction du seul agrégat; le parcours consolidé ci-dessus a été exécuté une fois, comme demandé. La recette ne simule pas un smartphone réel.

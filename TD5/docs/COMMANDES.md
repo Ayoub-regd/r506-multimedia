@@ -161,3 +161,49 @@ Commit de la version applicative : `098948fc3a4e76e182cb9a32741961cff0daaf34`, m
 Le premier essai via `web__run(open)` a retourné `Internal Error` / « URL is not accessible via this tool » pour ces URL; aucune réponse HTTP exploitable n’en a été déduite. La validation ci-dessus provient du téléchargement direct par `HttpClient` dans le script PowerShell cité, avec empreintes calculées des corps complets.
 
 Littéral de la commande PowerShell ayant lancé le test de performance de 50 réaffichages non conservé dans les preuves antérieures; il n’est pas reconstruit. Les mesures authentiques sont dans `performance-monument-50cycles.stdout.txt`, stderr vide, code 0 rapporté par son lanceur d’origine; voir `../VALIDATION.md`. Le test de chargement GLB réel est aussi inclus dans la recette avancée.
+
+## Campagne ciblée de reprise — base `5aa76fcd0212624ed8d0a94772ee5be893858b8a`
+
+Les journaux bruts ci-dessous sont dans `../logs/raw/` (ignorés par Git). Ils gardent stdout, stderr et le code de sortie. Les extraits expurgés dans `preuves/` ne contiennent ni coordonnées privées ni journaux bruts d’appareil.
+
+| Commande exacte | Entrée et résultat stdout | stderr / code |
+|---|---|---|
+| `node TD5/tests/lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/'` | Version Pages actuelle; réponses GPS, IGN, OSRM, capteurs, caméra et permissions interceptées. 10 lignes `[TEST]` couvrent carte/GPS, routage, erreurs, démonstration, AR, voix, WebGL et fin OSRM distante. Fichier : `targeted-pages-functional.stdout.txt`. | Vide; 0 (`targeted-pages-functional.exit.txt`). |
+| `node TD5/tests/lancer.mjs --monument-cible` | Deux sélections Tour Eiffel différées puis aucune correspondance pour Colisée et retour de visibilité. `CACHE_COLISEE_HIDDEN_RETURN=PASS`, boucles 0 avant/après; `SELECTIONS_RAPIDES_GLB_RETARDE=PASS`, 2 requêtes, modèle courant affiché, 1 boucle; aucune `pageerror`. | Vide; 0 (`targeted-monument-regression-fixed-local.*`). |
+| `node TD5/tests/lancer.mjs --monument` | Rejeu du parcours existant avec Babylon.js et GLB local; cycles de cache et tailles desktop/mobile. | Vide; 0 (`targeted-monument-existing-regression.*`). |
+| `node --test TD5/tests/navigation.test.mjs TD5/tests/fuzz.test.mjs` | Graine `0x5eed5eed`; 10 000 entrées locales: 6 000 valides, 4 000 rejetées, 3 000 géométries dégénérées. 13 tests, 13 réussis, 0 échec. Entrées incluent `Number.MAX_VALUE`, pôles, ligne de changement de date, angles limites, coordonnées invalides, routes longues/croisées et mesures GPS incohérentes. | Vide; 0 (`targeted-fuzz-fixed.*`). |
+| `node "$env:TEMP\td5-mutation-runner.mjs"` | 10 mutations manuelles en copies temporaires. Chaque invocation de tests retourne 1 et une assertion échoue; `MUTATION_SCORE=10/10`. La commande englobante termine à 0. Détails et noms de mutants dans `targeted-mutations-summary.json` et `targeted-mutant-*.{stdout,stderr,exit}.txt`. | Vide pour le runner; 0 (`targeted-mutations.*`). |
+| `node TD5/tests/lancer.mjs` | IGN malformé et élément invalide, coordonnées rejetées, OSRM avec champs/types invalides, HTML hostile dans un libellé, réponses obsolètes, réseau hors ligne, HTTP 429, diagnostics anonymisés; 10 groupes fonctionnels passent. Les réponses réseau sont simulées, aucune requête publique de charge. | Vide; 0 (`targeted-functional-after-fixes.*`). |
+| `node TD5/tests/lancer.mjs --transitions-ciblees` | Navigation → monuments → précédent/suivant; compteurs GPS, pistes, moteurs, boucles et minuteur simulés. Ressources arrêtées à chaque sortie et aucune reprise automatique obsolète. | Vide; 0 (`targeted-transitions-reprise.*`). |
+| `node "$env:TEMP\td5-keyboard-screenshots.mjs"` | Chromium local, fond de carte simulé, GLB local; parcours Tab/Entrée, recherche et choix clavier. `focusVisible=true`, `outline=3px solid`, `PAGE_ERRORS=[]`, `KEYBOARD_SCREENSHOT_CHECK=PASS`. Captures 1365×900 et 390×844 de l’application et du prototype, incluses dans l’archive Drive 10. | Vide; 0 (`targeted-keyboard-shots.*`). |
+
+### Incident du banc de capture
+
+La même commande temporaire a d’abord terminé avec code 1 et `page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE` (404), avant toute page applicative. Sa racine mélangeait un chemin à `/` avec `path.sep` `\\` sous Windows. Une correction de test a résolu la racine avec `path.resolve()`; le retest ci-dessus termine à 0. Les sorties de ces deux essais précédant la reprise ont été observées dans la console, mais les fichiers `targeted-keyboard-shots.*` ont ensuite été remplacés par ceux du passage final; l’erreur n’est donc pas présentée comme un log brut conservé.
+
+Les chemins temporaires individuels sont normalisés à `$env:TEMP` dans ce document pour ne pas diffuser le nom du compte Windows; le nom du script et ses arguments restent ceux de l’exécution. Les tests de cette section n’ont pas envoyé de charge à IGN, OSRM ou OSM. Les fichiers `targeted-*.stdout.txt`, `*.stderr.txt` et `*.exit.txt` restent disponibles localement; ils sont exclus de Git et de l’archive Drive pour éviter la diffusion de traces non nécessaires.
+
+## Archive Drive 10
+
+| Opération exacte | Entrée et résultat | stderr / code |
+|---|---|---|
+| `powershell.exe -NoProfile -File TD5/logs/raw/targeted-build-archive10.ps1` | Sources, tests et documents TD5 sélectionnés; quatre captures Playwright (bureau/mobile, application/monument). Le script vérifie les exclusions, recherche les motifs de secrets, produit un manifeste SHA-256, compresse puis extrait l’archive neuve et recompare chaque entrée. Première construction : 43 fichiers + manifeste, 4 captures, `FORBIDDEN_CANDIDATES=0`, `SECRET_SCAN=NO_MATCH`, vérification d’extraction réussie, code 0. La commande sera relancée après les dernières lignes documentaires. | Vide; 0. Sorties exactes dans `../logs/raw/targeted-build-archive10.*`. Le chemin du ZIP temporaire y est conservé localement, pas reproduit ici. |
+| `google_drive_update_file(fileId="1Y6VcrYBH7h6y2GWWg1C7IrdOmhQ0J5gh", file_uri="$env:TEMP\\TD5-archive10-campagne-<id>.zip", mime_type="application/zip")` | Remplacement en place de l’archive 10 existante; aucun doublon. Réponse initiale : `success=true`, même ID, nom « 10 - TD5 - AR Navigator - approfondissement et validation - 11 décembre 2026.zip ». Une dernière mise à jour après intégration du journal documentaire est vérifiée par `get_file_metadata` et `list_folder_page`. | Outil connecté, sans stdout/stderr de processus shell; résultat de connecteur consigné dans `../logs/raw/targeted-drive-archive10-result.json`; résultat final `success=true`. |
+
+Le SHA-256 final est communiqué séparément pour éviter d’inscrire dans l’archive son propre hash, ce qui le modifierait. L’archive contient le manifeste SHA-256 de chaque fichier inclus (hors manifeste lui-même). Le ZIP n’inclut aucun journal brut, `node_modules`, fichier `.env` ou chemin de compte Windows.
+
+## Recette consolidée avant publication
+
+**Commande exécutée une fois :** `npm.cmd --prefix TD5/tests test`.
+
+**Entrées :** fixtures locales pour IGN/OSRM, GPS, permissions, caméra et orientation; fuzz déterministe de 10 000 cas (graine `0x5eed5eed`); fichiers JavaScript copiés dans un dossier temporaire pour les dix mutations; GLB du dépôt pour le test 3D. Babylon.js 8.32.0 et son loader ont répondu HTTP 200 depuis jsDelivr pendant le test 3D. Aucune charge de test n’a été envoyée aux services IGN/OSRM.
+
+**stdout observé :** 16 tests unitaires/fuzz passent, 0 échec; les suites Playwright standard et avancée terminent; GLB chargé sous Chromium 158.0.8127.108, `webgl=true`, 50 cycles cache terminés; scénarios ciblés monuments et transitions terminent sans `pageerror`. Chaque ligne `MUTATION_01` à `MUTATION_10` indique `classification=echec-assertion détectée=OUI`. La sortie complète est `../logs/raw/final-consolidee.stdout.txt`.
+
+Cette exécution a imprimé à tort `MUTATION_SCORE=0/10` alors que les dix classifications individuelles étaient des assertions. Cause : le champ `detectee` et le calcul agrégé n’utilisaient pas le même identifiant (accent différent). Le calcul est corrigé et le runner échoue désormais si le total n’est pas 10/10. Conformément à la demande d’une seule recette consolidée, celle-ci n’a pas été répétée. La seule vérification relancée après correction est le sous-runner suivant :
+
+| Commande | stdout | stderr / code |
+|---|---|---|
+| `node TD5/tests/mutation-runner.mjs` | `MUTATION_CLASSIFIER=PASS assertionExit=1 runtimeExit=1`; dix lignes mutées toutes `classification=echec-assertion détectée=OUI`; `MUTATION_SCORE=10/10`. Le probe `TypeError` est classé `erreur-execution`, le probe d’assertion `echec-assertion`; un échec `spawn` est aussi classé comme erreur d’exécution. | Vide; 0 (`final-mutations-corrected.*`). |
+
+La sortie de la recette consolidée est conservée sans altération; son code de sortie est 0 et son stderr est vide. Le runner corrigé a ensuite été validé isolément, sans relancer les navigateurs ni le parcours complet. Les mesures de rendu sont headless, ne représentent pas un FPS mobile et n’incluent pas la mémoire GPU.

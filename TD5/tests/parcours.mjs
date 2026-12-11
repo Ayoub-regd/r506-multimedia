@@ -37,6 +37,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
     });
     let appels = 0;
     let urlTrajet;
+    let modeIGN = "normal";
     let repondreRoute = route => route.fulfill({ json: routeFictive });
     const apresLimite = () => new Promise(resolve => setTimeout(resolve, 1100));
     try {
@@ -69,10 +70,20 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
                 value: async texte => { window.testCopie = texte; },
             });
         });
-        await contexte.route(ign, route => route.fulfill({ json: { features: [
-            { geometry: { type: "Point", coordinates: [7.27175, 43.69704] }, properties: { label: "Lieu public A" } },
-            { geometry: { type: "Point", coordinates: [7.27235, 43.69668] }, properties: { label: "Lieu public B" } },
-        ] } }));
+        await contexte.route(ign, route => {
+            if (modeIGN === "malforme") return route.fulfill({ json: { features: { inattendu: true } } });
+            if (modeIGN === "html") return route.fulfill({ json: { features: [
+                null,
+                { geometry: { type: "Point", coordinates: [999, 999] }, properties: { label: "Coordonnées invalides" } },
+                { geometry: { type: "Point", coordinates: [7.27175, 43.69704] }, properties: {
+                    label: '<img src=x onerror="window.__xss=1"><svg onload="window.__xss=2"></svg>',
+                } },
+            ] } });
+            return route.fulfill({ json: { features: [
+                { geometry: { type: "Point", coordinates: [7.27175, 43.69704] }, properties: { label: "Lieu public A" } },
+                { geometry: { type: "Point", coordinates: [7.27235, 43.69668] }, properties: { label: "Lieu public B" } },
+            ] } });
+        });
         await contexte.route(foot, route => {
             appels++;
             urlTrajet = route.request().url();
@@ -181,6 +192,45 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         repondreRoute = route => route.fulfill({ contentType: "application/json", body: "{" });
         await cliquer("calculer");
         await lire("statut-trajet", "Réponse JSON invalide. Itinéraire précédent conservé.");
+
+        await apresLimite();
+        repondreRoute = route => route.fulfill({ json: { code: "Ok", routes: [{
+            distance: "123", duration: 60,
+            geometry: { type: "LineString", coordinates: [[999, 999], [7.27175, 43.69704]] },
+        }] } });
+        await cliquer("calculer");
+        await lire("statut-trajet", "Format d’itinéraire inattendu. Itinéraire précédent conservé.");
+        assert(await page.locator("#resume-trajet").isVisible(), "Un itinéraire précédent valide est conservé après une réponse OSRM malformée.");
+        repondreRoute = route => route.fulfill({ json: routeFictive });
+
+        await apresLimite();
+        modeIGN = "malforme";
+        await page.locator("#adresse").fill("recherche forme invalide");
+        await cliquer("chercher");
+        await lire("statut-recherche", "Format IGN inattendu.");
+        assert(await page.locator("#resultats button").count() === 0, "Un objet `features` malformé ne crée pas de résultat.");
+        await apresLimite();
+        modeIGN = "html";
+        await page.locator("#adresse").fill("recherche balisage hostile");
+        await cliquer("chercher");
+        await page.getByRole("button", { name: /<img src=x onerror/ }).waitFor();
+        const renduHostile = await page.evaluate(() => ({
+            texte: document.querySelector("#resultats button").textContent,
+            elements: document.querySelectorAll("#resultats img, #resultats svg, #resultats script").length,
+            execute: window.__xss ?? null,
+        }));
+        assert(renduHostile.texte.includes("<img") && renduHostile.elements === 0 && renduHostile.execute === null,
+            "Les libellés HTML inattendus restent du texte inerte et les coordonnées invalides sont ignorées.");
+        await page.locator("#resultats button").click();
+        assert((await page.locator("#destination").textContent()).includes("<img"), "Le texte reçu reste sélectionnable sans injection DOM.");
+        await page.locator("#diagnostic summary").click();
+        const logsHostiles = await page.locator("#journal").textContent();
+        assert(!logsHostiles.includes("recherche balisage hostile") && !logsHostiles.includes("<img")
+            && !/7\.27|43\.69|https?:/.test(logsHostiles), "Les diagnostics n’incluent ni saisie, HTML, coordonnées ni URL.");
+        resultats.push("IGN/OSRM malformés, coordonnées ignorées, libellé HTML rendu comme texte et diagnostics anonymisés.");
+        modeIGN = "normal";
+        await page.locator("#diagnostic summary").click();
+
         resultats.push("Résultats IGN, itinéraire piéton simulé, progression, arrivée, recalcul et erreurs NoRoute, HTTP 429 et JSON.");
 
         await apresLimite();

@@ -13,3 +13,13 @@
 **Archives Drive :** les archives datées sont conservées dans le [dossier Drive TD5](https://drive.google.com/drive/folders/1GRDcru-4RHSE3CZDLpsY88P3ivOmrrCI). Ce document ne s’auto-référence pas; le nom, l’URL et le SHA-256 de la nouvelle archive sont communiqués séparément après vérification.
 
 **Limites ouvertes :** vérifier GPS, capteurs, caméra arrière, reconnaissance vocale et annonces audio sur smartphones réels, ainsi que mémoire GPU, fluidité et chauffe. Le modèle 3D présent est uniquement la Tour Eiffel stylisée sous CC0, sans ancrage AR; la reconnaissance visuelle n’est qu’une étude.
+
+## Campagne ciblée postérieure — 11 décembre 2026
+
+La recette de la version GitHub Pages est passée (10 groupes); les réponses IGN/OSRM et les capteurs y étaient simulés. Dans le travail local basé sur `5aa76fcd0212624ed8d0a94772ee5be893858b8a`, deux défauts reproduits ont été corrigés : reprise de boucle sans modèle lors du retour sur l’onglet monuments, et dépassement numérique du calcul d’angle pour des caps finis extrêmes. Les tests de régression passent; fuzz 10 000 entrées : 13/13; mutations : 10/10 détectées. Les cas malformés/XSS/anonymisation, transitions arrière et parcours clavier/captures sont aussi validés. Voir `VALIDATION.md` et `docs/COMMANDES.md`.
+
+Au terme de la campagne ciblée précédente, les correctifs étaient encore locaux et l’archive 10 contenait les preuves de cette campagne : [ouvrir l’archive 10](https://drive.google.com/file/d/1Y6VcrYBH7h6y2GWWg1C7IrdOmhQ0J5gh/view?usp=drivesdk). Le statut de livraison courant est documenté ci-dessous.
+
+## Livraison consolidée
+
+La commande `npm.cmd --prefix TD5/tests test` couvre unitaires, fuzz, mutations, parcours navigateur standard/avancé, test 3D complet et ciblé ainsi que transitions. Les résultats exacts et la correction du calcul de score du runner sont dans `docs/COMMANDES.md` et `docs/JOURNAL.md`. La vérification finale du commit publié, des réponses GitHub Pages et de leurs empreintes SHA-256 est conservée dans l’archive de livraison du dossier Drive TD5. Les coordonnées, APIs et périphériques de la recette sont simulés; seules les bibliothèques CDN et le modèle local sont chargés réellement.
