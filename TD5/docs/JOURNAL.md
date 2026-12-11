@@ -81,3 +81,9 @@ Les extraits expurgés de `finale-suite-03` et `finale-matrice-01` sont dans `pr
 Le staging a d’abord échoué à `git diff --cached --check` (code 2) : les 14 lignes du fichier de licence CC0 nouvellement ajouté contenaient des fins CRLF interprétées comme espaces finaux. Le seul fichier de licence a été normalisé en LF, sans modification de son texte. `git add -- TD5/assets/eiffel-tower-LICENSE.txt` retourne 0 et le contrôle stagé répété retourne 0 (`STAGED_DIFF_CHECK=PASS`). L’asset GLB est inchangé.
 
 La première tentative de création du commit via `Start-Process -ArgumentList @('commit','-m',...)` a retourné 1 : le lancement Windows a séparé le texte du message et Git a répondu par des erreurs `pathspec`; aucun commit n’a été créé. La commande directe avec l’argument `-m` correctement cité est utilisée pour la reprise; son résultat sera ajouté après exécution.
+
+## Publication confirmée sur GitHub Pages
+
+Le commit applicatif `098948fc3a4e76e182cb9a32741961cff0daaf34` a été créé avec le message demandé et poussé sur `origin/main` (code 0). La branche distante a été relue avec `git ls-remote`; son SHA correspond au commit local. Les fichiers `monuments.html`, `monuments.js` et `assets/eiffel-tower-light.glb` ont été téléchargés par HTTPS depuis Pages avec un paramètre de cache lié au SHA. Tous répondent HTTP 200 et leurs SHA-256 correspondent aux octets locaux; le GLB fait 1 593 236 octets et sa signature est `glTF`. Les résultats complets et commandes sont dans `COMMANDES.md`; sorties brutes locales dans `../logs/raw/release-10-pages-check.*`.
+
+Cette preuve postérieure au push établit la présence des nouveaux fichiers. Les vérifications HTTP des versions précédentes restent historiques et ne sont pas réutilisées comme preuve de cette publication.

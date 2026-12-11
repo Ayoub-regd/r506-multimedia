@@ -59,7 +59,8 @@ Les sorties réelles détaillées et horodatées sont sous `logs/raw/` et réfé
 
 - Playwright a contrôlé l’absence de débordement horizontal aux huit largeurs indiquées. Des captures locales ont aussi été prises à 390 × 844 (mobile) et 1280 px (ordinateur), puis inspectées visuellement; la carte, le panneau de recherche, le guide et le guidage sont lisibles.
 - **Preuve historique, déploiement antérieur :** l’index `https://ayoub-regd.github.io/r506-multimedia/` et la page `https://ayoub-regd.github.io/r506-multimedia/TD5/` avaient répondu HTTP 200 lors d’une recette précédente. Ces réponses ne prouvent pas que les fichiers ajoutés dans la présente série étaient servis.
-- **Série actuelle avant publication :** la suite automatisée locale et la matrice ci-dessus portent sur le code de cette série, mais n’attestent pas le contenu du site public. Le commit et le push autorisés sont en cours de préparation; les réponses HTTP des pages et des ressources de cette nouvelle version seront consignées après le push, sans les confondre avec la preuve historique.
+- **Série actuelle publiée :** commit `098948fc3a4e76e182cb9a32741961cff0daaf34`, poussé sur `origin/main`. Après le push, `monuments.html`, `monuments.js` et `assets/eiffel-tower-light.glb` ont chacun répondu HTTP 200 depuis GitHub Pages. Le SHA-256 téléchargé correspond octet pour octet au fichier local du commit pour ces trois ressources; la réponse GLB fait 1 593 236 octets et porte le type `model/gltf-binary`. Les URL vérifiées et empreintes sont dans `docs/COMMANDES.md`.
+- Cette preuve concerne le nouveau contenu servi. Les contrôles HTTP précédents restent classés comme observations historiques et ne servent pas à établir la publication de cette série.
 
 ## Limites et essais encore nécessaires
 
@@ -83,4 +84,4 @@ npm test
 
 ## État Git
 
-Le HEAD observé est `823a552ae9392f78bb964a43bcdf69d0ddf0213c` sur `main`. Les changements de code et tests de cette série sont limités à `TD5/`; TD1–TD4, `index.html` racine et `README.md` racine ne sont pas modifiés. Aucun commit ni push n’a été effectué.
+Le commit de cette série est `098948fc3a4e76e182cb9a32741961cff0daaf34` sur `main`, poussé vers `origin/main`. Les changements sont limités à `TD5/`; TD1–TD4, `index.html` racine et `README.md` racine ne sont pas modifiés.

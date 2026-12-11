@@ -2,9 +2,9 @@
 
 **Base de cette série :** `823a552ae9392f78bb964a43bcdf69d0ddf0213c` sur `main`.
 
-**Publication antérieure (preuve historique) :** [index du dépôt](https://ayoub-regd.github.io/r506-multimedia/) et [AR Navigator TD5](https://ayoub-regd.github.io/r506-multimedia/TD5/) avaient répondu HTTP 200 avant cette série. Ces observations ne démontrent pas la présence des nouveaux fichiers.
+**Publication antérieure (preuve historique) :** les anciennes réponses HTTP 200 ne servent pas de preuve pour les nouveaux fichiers.
 
-**Série actuelle :** les tests locaux de cette série ont réussi. Le commit et le push explicitement autorisés sont en cours de préparation; les vérifications HTTP de `monuments.html`, `monuments.js` et du GLB seront consignées seulement après leur observation sur Pages.
+**Série actuelle publiée :** le commit `098948fc3a4e76e182cb9a32741961cff0daaf34` est poussé sur `origin/main`. GitHub Pages sert `monuments.html`, `monuments.js` et le GLB en HTTP 200; leurs empreintes SHA-256 distantes sont identiques aux fichiers du commit. Voir `VALIDATION.md` et `COMMANDES.md` pour les preuves détaillées.
 
 **Travail de cette série :** protection des sessions vocales obsolètes, expiration des confirmations GPS, annonces de navigation opt-in, reprise et libération fiables du flux caméra, arrêt des minuteries en arrière-plan, prototype de la Tour Eiffel 3D isolé, tests avancés, audit et étude documentée de reconnaissance visuelle. Le périmètre de code est `TD5/`; TD1–TD4 et les fichiers racine restent inchangés.
 
