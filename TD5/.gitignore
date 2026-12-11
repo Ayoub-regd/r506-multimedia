@@ -1,0 +1,11 @@
+/node_modules/
+**/node_modules/
+/logs/raw/
+*.log
+*.tmp
+*.temp
+*.zip
+.env
+.env.*
+/test-results/
+/playwright-report/

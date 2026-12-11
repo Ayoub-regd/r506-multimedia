@@ -4,6 +4,7 @@ const degres = angle => angle * 180 / Math.PI;
 
 export const normaliser = angle => ((angle % 360) + 360) % 360;
 export const angleRelatif = (direction, cap) => normaliser(direction - cap + 180) - 180;
+export const rotationBabylon = angle => Number.isFinite(angle) ? -radians(angle) : null;
 export function pointValide(point) {
     return Number.isFinite(point?.lat) && Math.abs(point.lat) <= 90
         && Number.isFinite(point.lng) && Math.abs(point.lng) <= 180;
@@ -42,7 +43,7 @@ export function decrireTrajet(points) {
         const b = points[i];
         const metres = distance(a, b);
         if (metres < 0.01) continue;
-        segments.push({ a, b, depart: longueur, metres });
+        segments.push({ a, b, depart: longueur, metres, index: i - 1 });
         longueur += metres;
     }
     return { points, segments, longueur };
@@ -61,41 +62,117 @@ export function pointSurTrajet(trajet, metres) {
 }
 
 export function progression(position, trajet, precedent = 0) {
-    let meilleur = { metres: precedent, ecart: Infinity };
-    // Fenêtre locale pour éviter un saut à une autre branche lors d'un croisement.
-    for (const { a, b, depart, metres } of trajet.segments) {
-        if (depart > precedent + 120) break;
-        if (depart + metres < precedent - 35) continue;
+    let local = null;
+    let global = null;
+    const score = candidat => candidat.ecart + Math.min(12, Math.abs(candidat.metres - precedent) * 0.03);
+    const bas = Math.max(0, precedent - 120);
+    const haut = precedent + 120;
+    const projeter = ({ a, b, depart, metres, index }) => {
         const cos = Math.cos(radians(a.lat));
         const dx = angleRelatif(b.lng, a.lng) * cos;
         const dy = b.lat - a.lat;
         const produit = angleRelatif(position.lng, a.lng) * cos * dx + (position.lat - a.lat) * dy;
         const fraction = Math.min(1, Math.max(0, produit / (dx * dx + dy * dy)));
-        const candidat = depart + fraction * metres;
-        const ecart = distance(position, interpoler(a, b, fraction));
-        if (ecart < meilleur.ecart) meilleur = { metres: candidat, ecart };
+        return {
+            metres: depart + fraction * metres,
+            ecart: distance(position, interpoler(a, b, fraction)),
+            index,
+        };
+    };
+    // Fenêtre locale peu coûteuse; le score favorise la branche suivie dans un croisement.
+    for (const segment of trajet.segments) {
+        if (segment.depart + segment.metres < bas) continue;
+        if (segment.depart > haut) break;
+        const candidat = projeter(segment);
+        if (candidat.metres < bas || candidat.metres > haut) continue;
+        if (!local || score(candidat) < score(local)) local = candidat;
     }
-    return meilleur;
+    if (local && local.ecart <= 45) return local;
+
+    // Si la position n'est proche d'aucune branche locale, cherche la branche la plus proche.
+    for (const segment of trajet.segments) {
+        const candidat = projeter(segment);
+        if (!global || score(candidat) < score(global)) global = candidat;
+    }
+    return global ?? { metres: precedent, ecart: Infinity, index: null };
+}
+
+export const DELAI_CONFIRMATION_GPS_MAX_MS = 15_000;
+
+export function mettreAJourProgression(precedent, estimation, precision = 10, enAttente = null, horodatage = Date.now()) {
+    if (!Number.isFinite(precedent) || !Number.isFinite(estimation?.metres) || estimation.metres < 0
+        || !Number.isFinite(estimation?.ecart) || estimation.ecart < 0
+        || !Number.isFinite(horodatage) || horodatage < 0) {
+        return { metres: precedent, enAttente: null, action: "mesure-invalide", confirmationExpiree: false };
+    }
+    const attenteValide = enAttente
+        && Number.isFinite(enAttente.metres)
+        && Number.isFinite(enAttente.horodatage)
+        && horodatage >= enAttente.horodatage
+        && horodatage - enAttente.horodatage <= DELAI_CONFIRMATION_GPS_MAX_MS;
+    const confirmationExpiree = Boolean(enAttente && !attenteValide);
+    const attente = attenteValide ? enAttente : null;
+    const precisionValide = Number.isFinite(precision) && precision >= 0 ? precision : 10;
+    const ecartMax = Math.max(25, precisionValide + 10);
+    if (estimation.ecart > ecartMax) {
+        return { metres: precedent, enAttente: null, action: "hors-trajet", confirmationExpiree };
+    }
+
+    const delta = estimation.metres - precedent;
+    const seuilRetour = Math.max(8, Math.min(20, precisionValide * 0.75));
+    const retour = delta < -seuilRetour;
+    const grandSaut = Math.abs(delta) >= 80;
+    if (!retour && !grandSaut) {
+        return {
+            metres: delta < 0 ? precedent : estimation.metres,
+            enAttente: null,
+            action: delta < 0 ? "fluctuation-gps" : "progression",
+            confirmationExpiree,
+        };
+    }
+
+    const tolerance = Math.max(15, Math.min(30, precisionValide * 1.5));
+    if (attente && attente.horodatage === horodatage) {
+        return { metres: precedent, enAttente: attente, action: "confirmation-requise", confirmationExpiree };
+    }
+    if (attente && Math.abs(attente.metres - estimation.metres) <= tolerance) {
+        return {
+            metres: estimation.metres,
+            enAttente: null,
+            action: retour ? "retour-confirme" : "saut-confirme",
+            confirmationExpiree,
+        };
+    }
+    return {
+        metres: precedent,
+        enAttente: { metres: estimation.metres, horodatage },
+        action: "confirmation-requise",
+        confirmationExpiree,
+    };
+}
+
+export function distanceFinTrajet(trajet, destination) {
+    const fin = trajet?.points?.at(-1);
+    return pointValide(fin) && pointValide(destination) ? distance(fin, destination) : null;
 }
 
 export function capAppareil(evenement, angleEcran = 0) {
     const { alpha, beta, gamma, absolute, webkitCompassHeading, webkitCompassAccuracy } = evenement;
+    const ecran = Number.isFinite(angleEcran) ? angleEcran : 0;
     if (Number.isFinite(webkitCompassHeading) && webkitCompassHeading >= 0
         && !(webkitCompassAccuracy < 0 || webkitCompassAccuracy > 45)) {
-        // Safari fournit un cap de boussole en degrés dans le repère du téléphone.
-        return normaliser(webkitCompassHeading + angleEcran);
+        // Safari fournit un cap du haut du téléphone; la rotation écran le convertit au repère affiché.
+        return normaliser(webkitCompassHeading + ecran);
     }
-    if (!(absolute || evenement.type === "deviceorientationabsolute") || !Number.isFinite(alpha)) return null;
-    if (![beta, gamma].every(Number.isFinite)) return normaliser(-alpha + angleEcran);
+    if (!(absolute || evenement.type === "deviceorientationabsolute")
+        || ![alpha, beta, gamma].every(Number.isFinite)
+        || alpha < 0 || alpha >= 360 || beta < -180 || beta >= 180 || gamma < -90 || gamma > 90) return null;
     const a = radians(alpha);
     const b = radians(beta);
     const g = radians(gamma);
     // Projection horizontale de l'axe optique arrière après les rotations Z, X et Y.
     const est = -Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g);
     const nord = -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g);
-    if (Math.hypot(est, nord) < 0.35) {
-        // Téléphone à plat, cap du haut de l'écran.
-        return normaliser(-alpha + angleEcran);
-    }
+    if (Math.hypot(est, nord) < 0.35) return null;
     return normaliser(degres(Math.atan2(est, nord)));
 }

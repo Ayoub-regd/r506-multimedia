@@ -26,9 +26,11 @@ input[type="search"] { flex: 1; min-width: 0; }
 #statut-carte, #connexion { color: #8a3025; }
 #resultats { padding: 0; margin: 0; list-style: none; display: grid; gap: .35rem; }
 #resultats button { width: 100%; text-align: left; }
+#note-voix { color: #355a57; font-size: .82rem; }
 #carte { height: clamp(18rem, 57vh, 37rem); background: #dceae6; border-radius: .7rem; z-index: 0; }
 .correction { font-size: .85rem; color: var(--accent); }
 .resume-trajet { padding: .5rem .65rem; border-radius: .55rem; background: #e0f0eb; font-weight: 650; }
+.fin-trajet { padding: .55rem .7rem; border-radius: .55rem; background: #fff3d4; color: #594100; font-size: .9rem; }
 #boussole { width: 7rem; height: 7rem; margin: .2rem auto; border-radius: 50%; border: 1px solid var(--trait); display: grid; place-items: center; background: radial-gradient(circle, #f8fffc, #e0f0eb); }
 .fleche { display: inline-block; width: 3rem; height: 4.6rem; background: #00775c; clip-path: polygon(50% 0, 100% 52%, 69% 52%, 69% 100%, 31% 100%, 31% 52%, 0 52%); }
 #fleche.inactive { opacity: .22; }
@@ -55,4 +57,5 @@ pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; background: #eaf
 #ar-aide { display: grid; justify-items: center; gap: .35rem; text-align: center; }
 #fleche-ar { position: absolute; top: 50%; left: calc(50% - 1.5rem); margin-top: -2.3rem; background: #4df3ba; }
 @media (max-width: 730px) { .navigation { grid-template-columns: minmax(0, 1fr); } #carte { height: clamp(15rem, 43vh, 28rem); } }
+@media (max-width: 520px) { .recherche { flex-wrap: wrap; } .recherche input { flex-basis: 100%; } .recherche button { flex: 1; } }
 @media (max-width: 360px) { .recherche { flex-wrap: wrap; } .recherche input { flex-basis: 100%; } }

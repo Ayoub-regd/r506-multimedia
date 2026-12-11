@@ -1,4 +1,4 @@
-import { angleRelatif } from "./navigation.mjs";
+import { angleRelatif, rotationBabylon } from "./navigation.mjs";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@8.32.0/babylon.js";
 let chargementBabylon;
@@ -143,7 +143,7 @@ export function preparerAR({ dialogue, video, canvas, journaliser, actualiser })
                 if (angle !== null) {
                     const mesure = precedent === null ? angle : precedent + angleRelatif(angle, precedent) * .22;
                     precedent = angleRelatif(mesure, 0);
-                    pivot.rotation.z = -precedent * Math.PI / 180;
+                    pivot.rotation.z = rotationBabylon(precedent);
                 } else {
                     precedent = null;
                 }

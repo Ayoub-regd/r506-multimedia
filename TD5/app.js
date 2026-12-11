@@ -1,6 +1,6 @@
 import {
     angleRelatif, capAppareil, decrireTrajet, depuisGeoJSON, direction, distance,
-    pointSurTrajet, pointValide, progression,
+    distanceFinTrajet, mettreAJourProgression, pointSurTrajet, pointValide, progression,
 } from "./navigation.mjs";
 import { preparerAR } from "./ar.js";
 
@@ -21,9 +21,11 @@ let position = null;
 let destination = null;
 let trajet = null;
 let progres = 0;
+let progressionEnAttente = null;
 let visee = null;
 let arrivee = false;
 let suivi = null;
+let gpsMesureValide = false;
 let gps = "GPS inactif.";
 let simulation = false;
 let minuterieDemo = null;
@@ -39,9 +41,16 @@ let derniereRoute = -Infinity;
 let derniereRecherche = -Infinity;
 let etatIGN = "Inactif";
 let etatOSRM = "Inactif";
+let etatVoix = (window.SpeechRecognition || window.webkitSpeechRecognition) ? "Disponible" : "Indisponible";
+let reconnaissanceVoix = null;
 let etatCarte = "Initialisation";
 const historique = [];
 const derniereTrace = new Map();
+
+function formaterDistance(metres) {
+    return metres < 1000 ? Math.round(metres) + " m"
+        : (metres / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " km";
+}
 
 // Les messages viennent uniquement du code. Aucune valeur saisie, URL ni coordonnée.
 function journaliser(categorie, niveau, message, delai = 0) {
@@ -126,8 +135,11 @@ function effacerTrajet() {
     ligne = null;
     trajet = null;
     progres = 0;
+    progressionEnAttente = null;
     arrivee = false;
     $("resume-trajet").hidden = true;
+    $("fin-trajet").hidden = true;
+    texte("fin-trajet", "");
 }
 
 function afficherTrajet(data, fictif = false) {
@@ -137,21 +149,30 @@ function afficherTrajet(data, fictif = false) {
         ligne = L.polyline(data.points, { color: "#006dba", weight: 5, dashArray: fictif ? "8 7" : null, interactive: false }).addTo(carte);
         carte.fitBounds(ligne.getBounds(), { padding: [24, 24], maxZoom: 17 });
     }
-    const longueur = data.distance < 1000 ? Math.round(data.distance) + " m"
-        : (data.distance / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " km";
+    const longueur = formaterDistance(data.distance);
     const duree = Math.max(1, Math.round(data.duree / 60)) + " min";
     texte("statut-trajet", fictif ? "Tracé fictif" : "Itinéraire piéton · OSRM/FOSSGIS");
     texte("resume-trajet", longueur + " · Durée estimée " + duree);
     $("resume-trajet").hidden = false;
+    const ecartFinal = distanceFinTrajet(data, destination);
+    const finNonRoutée = !fictif && ecartFinal !== null && ecartFinal > 15;
+    texte("fin-trajet", finNonRoutée
+        ? `Le tracé s’arrête à ${formaterDistance(ecartFinal)} de la destination (à vol d’oiseau). Aucun chemin piéton n’est vérifié jusqu’à celle-ci.`
+        : "");
+    $("fin-trajet").hidden = !finNonRoutée;
+    if (finNonRoutée) journaliser("ROUTING", "warn", "La fin du tracé est distincte de la destination; dernier segment non routé.");
     actualiser();
 }
 
 function agePosition() { return position ? Date.now() - position.timestamp : Infinity; }
 function mesureUtile() {
-    return position && (simulation || (suivi !== null && agePosition() <= MAX_AGE && position.accuracy <= MAX_PRECISION));
+    return position && (simulation || (suivi !== null && gpsMesureValide
+        && agePosition() <= MAX_AGE && position.accuracy <= MAX_PRECISION));
 }
 
 function arreterGPS(message = "GPS arrêté.") {
+    progressionEnAttente = null;
+    gpsMesureValide = false;
     if (suivi !== null) {
         navigator.geolocation.clearWatch(suivi);
         suivi = null;
@@ -163,6 +184,8 @@ function arreterGPS(message = "GPS arrêté.") {
 
 function demarrerGPS() {
     if (simulation || suivi !== null) return;
+    progressionEnAttente = null;
+    gpsMesureValide = false;
     if (!isSecureContext || !navigator.geolocation) {
         gps = "GPS indisponible. Utilisez HTTPS ou localhost avec un navigateur compatible.";
         journaliser("GPS", "warn", "API de géolocalisation indisponible.");
@@ -178,12 +201,16 @@ function demarrerGPS() {
             const { latitude: lat, longitude: lng, accuracy } = mesure.coords;
             if (!pointValide({ lat, lng }) || !Number.isFinite(accuracy) || accuracy < 0
                 || !Number.isFinite(mesure.timestamp) || mesure.timestamp > Date.now() + 5000) {
+                gpsMesureValide = false;
+                progressionEnAttente = null;
                 gps = "Position invalide ignorée.";
                 journaliser("GPS", "warn", "Mesure GPS invalide.", 10000);
                 actualiser();
                 return;
             }
             position = { lat, lng, accuracy, timestamp: mesure.timestamp };
+            gpsMesureValide = true;
+            if (!mesureUtile()) progressionEnAttente = null;
             gps = "GPS actif";
             dessinerPosition();
             if (premiere && mesureUtile()) {
@@ -194,6 +221,8 @@ function demarrerGPS() {
             actualiser();
         }, ({ code }) => {
             if (suivi !== identifiant) return;
+            gpsMesureValide = false;
+            progressionEnAttente = null;
             if (code === 1) {
                 journaliser("GPS", "warn", "Autorisation GPS refusée.");
                 arreterGPS("Géolocalisation refusée. Vérifiez les permissions du site.");
@@ -204,6 +233,8 @@ function demarrerGPS() {
             }
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     } catch (erreur) {
+        progressionEnAttente = null;
+        gpsMesureValide = false;
         const refus = ["NotAllowedError", "SecurityError"].includes(erreur?.name);
         gps = refus ? "Géolocalisation refusée. Vérifiez les permissions du site."
             : "Impossible de démarrer le suivi GPS.";
@@ -238,9 +269,10 @@ function annulerRoutage() {
 
 async function recevoirJSON(url, controleur, categorie) {
     const minuterie = setTimeout(() => controleur.abort("delai"), 10000);
+    const debut = performance.now();
     try {
         const reponse = await fetch(url, { signal: controleur.signal, credentials: "omit" });
-        journaliser(categorie, "debug", "Réponse HTTP " + reponse.status + ".");
+        journaliser(categorie, "debug", `Réponse HTTP ${reponse.status} après ${Math.round(performance.now() - debut)} ms.`);
         if (!reponse.ok && !(categorie === "ROUTING" && reponse.status === 400)) {
             throw new Error(reponse.status === 429 ? "Service limité. Réessayez plus tard." : "Erreur HTTP " + reponse.status + ".");
         }
@@ -281,29 +313,63 @@ async function chercher(event) {
     const controleur = recherche = new AbortController();
     const url = new URL(IGN);
     url.search = new URLSearchParams({ q: saisie, limit: "5" });
+    const urlPOI = new URL(url);
+    urlPOI.searchParams.set("index", "poi");
     etatIGN = "En cours";
     texte("statut-recherche", "Recherche IGN…");
-    journaliser("GEOCODING", "info", "Recherche IGN envoyée.");
+    journaliser("GEOCODING", "info", "Recherche IGN d’adresses et de lieux envoyée.");
     try {
-        const data = await recevoirJSON(url, controleur, "GEOCODING");
+        const reponses = await Promise.allSettled([
+            recevoirJSON(url, controleur, "GEOCODING"),
+            recevoirJSON(urlPOI, controleur, "GEOCODING"),
+        ]);
         if (recherche !== controleur) return;
-        if (!Array.isArray(data?.features)) throw new Error("Format IGN inattendu.");
+        const candidats = [];
+        const erreurs = [];
+        reponses.forEach((reponse, index) => {
+            if (reponse.status === "rejected") {
+                erreurs.push(reponse.reason);
+                return;
+            }
+            if (!Array.isArray(reponse.value?.features)) {
+                erreurs.push(new Error("Format IGN inattendu."));
+                return;
+            }
+            for (const resultat of reponse.value.features.slice(0, 5)) {
+                const props = resultat?.properties ?? {};
+                const nom = typeof props.label === "string" ? props.label.trim()
+                    : typeof props.toponym === "string" ? props.toponym.trim()
+                        : Array.isArray(props.name) ? String(props.name[0] ?? "").trim() : "";
+                const ville = Array.isArray(props.city) ? props.city[0] : props.city;
+                const categorie = Array.isArray(props.category) ? props.category[0] : props.category;
+                const libelle = [nom, ville && ville !== nom ? ville : "", categorie && !props.label ? categorie : ""]
+                    .filter(Boolean).join(" · ");
+                const point = resultat?.geometry?.type === "Point" && depuisGeoJSON(resultat.geometry.coordinates);
+                if (!point || !libelle) continue;
+                candidats.push({ point, libelle, score: Number.isFinite(props.score) ? props.score : 0, index });
+            }
+        });
+        if (erreurs.length === reponses.length) throw erreurs[0];
+        const uniques = new Map();
+        for (const candidat of candidats.sort((a, b) => b.score - a.score || b.index - a.index)) {
+            const cle = `${candidat.point.lat.toFixed(5)},${candidat.point.lng.toFixed(5)},${candidat.libelle.toLocaleLowerCase("fr-FR")}`;
+            if (!uniques.has(cle)) uniques.set(cle, candidat);
+        }
         const resultats = $("resultats");
-        for (const resultat of data.features.slice(0, 5)) {
-            const point = resultat?.geometry?.type === "Point" && depuisGeoJSON(resultat.geometry.coordinates);
-            const nom = resultat?.properties?.label;
-            if (!point || typeof nom !== "string" || !nom.trim()) continue;
+        for (const { point, libelle } of [...uniques.values()].slice(0, 5)) {
             const item = document.createElement("li");
             const bouton = document.createElement("button");
-            bouton.textContent = nom;
-            bouton.onclick = () => choisirDestination(point, nom, true);
+            bouton.textContent = libelle;
+            bouton.onclick = () => choisirDestination(point, libelle, true);
             item.append(bouton);
             resultats.append(item);
         }
         resultats.hidden = !resultats.children.length;
-        etatIGN = "Réponse reçue";
-        texte("statut-recherche", resultats.hidden ? "Aucun résultat IGN." : "Choisissez une destination.");
-        journaliser("GEOCODING", "info", resultats.hidden ? "Aucun résultat." : "Résultats affichés.");
+        etatIGN = erreurs.length ? "Réponse partielle" : "Réponse reçue";
+        const avertissement = erreurs.length ? " Certains résultats IGN sont indisponibles." : "";
+        texte("statut-recherche", (resultats.hidden ? "Aucun résultat IGN." : "Choisissez une destination parmi les adresses et lieux.") + avertissement);
+        if (erreurs.length) journaliser("GEOCODING", "warn", "Une source IGN est indisponible; résultats partiels conservés.");
+        journaliser("GEOCODING", "info", resultats.hidden ? "Aucun résultat." : "Résultats d’adresses et/ou de lieux affichés.");
     } catch (erreur) {
         if (recherche !== controleur) return;
         etatIGN = "En échec";
@@ -312,6 +378,108 @@ async function chercher(event) {
     } finally {
         if (recherche === controleur) recherche = null;
     }
+}
+
+function lancerRechercheVocale() {
+    if (simulation) return;
+    if (reconnaissanceVoix) {
+        try { reconnaissanceVoix.stop(); }
+        catch { texte("statut-recherche", "Impossible d’arrêter le micro. Saisissez votre recherche."); }
+        return;
+    }
+    const Constructeur = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof Constructeur !== "function") {
+        etatVoix = "Indisponible";
+        texte("statut-recherche", "Reconnaissance vocale indisponible dans ce navigateur. Saisissez votre recherche.");
+        journaliser("GEOCODING", "warn", "API de reconnaissance vocale indisponible.");
+        afficherDiagnostic();
+        return;
+    }
+
+    let reconnaissance;
+    try {
+        reconnaissance = new Constructeur();
+        reconnaissance.lang = "fr-FR";
+        reconnaissance.continuous = false;
+        reconnaissance.interimResults = false;
+        reconnaissance.maxAlternatives = 1;
+        reconnaissanceVoix = reconnaissance;
+        etatVoix = "Démarrage";
+        texte("voix", "Arrêter l’écoute");
+        $("voix").setAttribute("aria-pressed", "true");
+        reconnaissance.onstart = () => {
+            if (reconnaissanceVoix !== reconnaissance) return;
+            etatVoix = "Écoute active";
+            texte("statut-recherche", "Écoute active. Dites une adresse ou un nom de lieu.");
+            journaliser("GEOCODING", "info", "Reconnaissance vocale démarrée.");
+            afficherDiagnostic();
+        };
+        reconnaissance.onresult = event => {
+            if (reconnaissanceVoix !== reconnaissance) return;
+            const texteReconnu = event.results?.[0]?.[0]?.transcript;
+            const transcription = typeof texteReconnu === "string" ? texteReconnu.trim() : "";
+            if (transcription.length < 3 || transcription.length > 160) {
+                etatVoix = "Résultat inutilisable";
+                texte("statut-recherche", "Résultat vocal trop court ou trop long. Saisissez votre recherche.");
+                return;
+            }
+            $("adresse").value = transcription;
+            etatVoix = "Recherche envoyée";
+            journaliser("GEOCODING", "info", "Transcription vocale reçue; texte absent des logs.");
+            $("recherche").requestSubmit();
+        };
+        reconnaissance.onerror = event => {
+            if (reconnaissanceVoix !== reconnaissance) return;
+            const messages = {
+                "not-allowed": "Permission du microphone refusée.",
+                "service-not-allowed": "Service de reconnaissance vocale refusé ou indisponible.",
+                "audio-capture": "Microphone indisponible.",
+                "no-speech": "Aucune parole détectée.",
+                network: "Réseau vocal indisponible.",
+                aborted: "Écoute vocale annulée.",
+            };
+            const message = messages[event.error] ?? "Erreur de reconnaissance vocale.";
+            reconnaissanceVoix = null;
+            texte("voix", "Recherche vocale");
+            $("voix").setAttribute("aria-pressed", "false");
+            etatVoix = message;
+            texte("statut-recherche", message + " Vous pouvez saisir votre recherche.");
+            journaliser("GEOCODING", "warn", "Reconnaissance vocale en échec; détail : " + message);
+            afficherDiagnostic();
+        };
+        reconnaissance.onend = () => {
+            if (reconnaissanceVoix !== reconnaissance) return;
+            reconnaissanceVoix = null;
+            texte("voix", "Recherche vocale");
+            $("voix").setAttribute("aria-pressed", "false");
+            if (etatVoix === "Écoute active" || etatVoix === "Démarrage") {
+                etatVoix = "Écoute terminée";
+                texte("statut-recherche", "Écoute terminée sans résultat. Saisissez votre recherche.");
+            }
+            afficherDiagnostic();
+        };
+        reconnaissance.start();
+        journaliser("GEOCODING", "info", "Demande d’accès au microphone déclenchée par le clic.");
+    } catch {
+        reconnaissanceVoix = null;
+        etatVoix = "Démarrage refusé";
+        texte("voix", "Recherche vocale");
+        $("voix").setAttribute("aria-pressed", "false");
+        texte("statut-recherche", "Impossible de démarrer le microphone. Vérifiez la permission ou saisissez votre recherche.");
+        journaliser("GEOCODING", "warn", "Démarrage de la reconnaissance vocale refusé.");
+        afficherDiagnostic();
+    }
+}
+
+function arreterRechercheVocale() {
+    const reconnaissance = reconnaissanceVoix;
+    reconnaissanceVoix = null;
+    if (!reconnaissance) return;
+    reconnaissance.onstart = reconnaissance.onresult = reconnaissance.onerror = reconnaissance.onend = null;
+    try { reconnaissance.abort(); } catch { /* Le navigateur a peut-être déjà arrêté le micro. */ }
+    etatVoix = "Inactif";
+    texte("voix", "Recherche vocale");
+    $("voix").setAttribute("aria-pressed", "false");
 }
 
 async function calculer() {
@@ -374,17 +542,43 @@ function guidage() {
     if (trajet) {
         const estimation = progression(position, trajet, progres);
         horsTrajet = estimation.ecart > Math.max(25, position.accuracy + 10);
-        if (!horsTrajet) progres = Math.max(progres, estimation.metres);
+        const evolution = mettreAJourProgression(progres, estimation, position.accuracy,
+            progressionEnAttente, position.timestamp);
+        if (evolution.confirmationExpiree) {
+            journaliser("NAVIGATION", "warn", "Confirmation GPS périmée ou non chronologique réinitialisée.", 5000);
+        }
+        progressionEnAttente = evolution.enAttente;
+        const attenteRetour = progressionEnAttente && progressionEnAttente.metres < progres;
+        if (!horsTrajet) {
+            if (evolution.metres !== progres) journaliser("NAVIGATION", "debug", "Progression du trajet mise à jour.", 5000);
+            if (evolution.action === "confirmation-requise") {
+                journaliser("NAVIGATION", "debug", attenteRetour
+                    ? "Retour détecté; attente d’une seconde mesure GPS."
+                    : "Saut GPS détecté; attente d’une seconde mesure GPS.", 5000);
+            }
+            progres = evolution.metres;
+        } else {
+            progressionEnAttente = null;
+            journaliser("NAVIGATION", "warn", "Position écartée du trajet calculé.", 10000);
+        }
         restant = Math.max(0, trajet.longueur - progres);
         cible = pointSurTrajet(trajet, horsTrajet ? progres : progres + 15);
         message = horsTrajet ? "Écart au tracé. Vérifiez la carte ou recalculez l’itinéraire."
-            : `${Math.round(restant)} m environ le long du tracé.`;
+            : progressionEnAttente ? attenteRetour
+                ? "Retour détecté. Attente d’une seconde mesure GPS avant d’actualiser le guidage."
+                : "Saut GPS détecté. Attente d’une seconde mesure avant de déplacer le guidage."
+                : `${Math.round(restant)} m environ le long du tracé.`;
+        const ecartFinal = distanceFinTrajet(trajet, destination);
+        if (!horsTrajet && !progressionEnAttente && restant <= 15 && ecartFinal > 15) {
+            cible = null;
+            message = `Fin du trajet calculé. Destination à ${formaterDistance(ecartFinal)} à vol d’oiseau; aucun chemin piéton n’est vérifié pour ce dernier segment.`;
+        }
     }
     const proche = distance(position, destination) <= 20
         && position.accuracy <= MAX_PRECISION_ARRIVEE && (!trajet || (!horsTrajet && restant <= 25));
     if (proche && !arrivee) journaliser("NAVIGATION", "info", "Arrivée probable.");
     arrivee = proche;
-    if (!proche && !horsTrajet) visee = direction(position, cible);
+    if (!proche && !horsTrajet && !progressionEnAttente && cible) visee = direction(position, cible);
     texte("indication", proche ? "Arrivée probable. Vérifiez la destination autour de vous." : message);
 }
 
@@ -513,6 +707,7 @@ function rejouer() {
     pauseDemo();
     metresDemo = 0;
     progres = 0;
+    progressionEnAttente = null;
     arrivee = false;
     $("pause-demo").disabled = false;
     positionDemo();
@@ -520,6 +715,7 @@ function rejouer() {
 }
 
 function basculerDemo() {
+    arreterRechercheVocale();
     ar.fermer();
     arreterGPS();
     arreterOrientation();
@@ -533,7 +729,7 @@ function basculerDemo() {
     texte("mode", simulation ? "Simulation" : "Mode réel");
     texte("demo", simulation ? "Quitter la démonstration" : "Lancer la démonstration");
     $("commandes-demo").hidden = !simulation;
-    for (const id of ["adresse", "chercher", "orientation"]) $(id).disabled = simulation;
+    for (const id of ["adresse", "chercher", "voix", "orientation"]) $(id).disabled = simulation;
     if (simulation) {
         gps = "Position GPS simulée";
         cap = Number($("cap-demo").value);
@@ -557,11 +753,14 @@ function afficherDiagnostic() {
         Mode: simulation ? "Simulation" : "Réel",
         GPS: $("statut-gps").textContent,
         Capteurs: (window.DeviceOrientationEvent ? "API disponible" : "API absente") + " · " + etatCapteur,
+        "Âge GPS": position ? `${Math.max(0, Math.round(agePosition() / 1000))} s` : "Aucune mesure",
         "Cap téléphone": formater(capRecent),
         "Cap cible": formater(visee),
         "Angle relatif": formater(visee === null || capRecent === null ? null : angleRelatif(visee, capRecent)),
         Caméra: ar.diagnosticCamera(),
-        Services: `IGN : ${etatIGN} · OSRM : ${etatOSRM} · OSM : ${etatCarte}`,
+        Voix: `${(window.SpeechRecognition || window.webkitSpeechRecognition) ? "API disponible" : "API absente"} · ${etatVoix}`,
+        API: `GPS ${navigator.geolocation ? "disponible" : "absent"} · Caméra ${navigator.mediaDevices?.getUserMedia ? "disponible" : "absente"} · ${isSecureContext ? "contexte sécurisé" : "contexte non sécurisé"}`,
+        Services: `IGN : ${etatIGN} · OSRM/FOSSGIS : ${etatOSRM} · OSM : ${etatCarte}`,
         "Dernière erreur": historique.findLast(entree => / (WARN|ERROR) /.test(entree)) ?? "—",
     };
     $("etat-diagnostic").replaceChildren(...Object.entries(infos).flatMap(([label, valeur]) => {
@@ -581,6 +780,7 @@ function connexion() {
 
 $("recherche").addEventListener("submit", chercher);
 $("adresse").addEventListener("input", annulerRecherche);
+$("voix").onclick = lancerRechercheVocale;
 $("demarrer").onclick = demarrerGPS;
 $("arreter").onclick = () => arreterGPS();
 $("recentrer").onclick = () => { if (position) carte?.setView(position, 16); };
@@ -631,6 +831,7 @@ window.addEventListener("error", event => {
 });
 window.addEventListener("unhandledrejection", () => journaliser("ERROR", "error", "Promesse rejetée sans gestion."));
 window.addEventListener("pagehide", () => {
+    arreterRechercheVocale();
     ar.fermer();
     if (!simulation) arreterGPS();
     arreterOrientation();

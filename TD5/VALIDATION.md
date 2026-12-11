@@ -1,47 +1,56 @@
-# Journal de validation — AR Navigator
+# Validation — AR Navigator TD5
 
-Date locale des essais : 11 décembre 2026, Europe/Paris. Base Git : `d44ff56`. Les fichiers du TD5 restent en copie de travail.
+Date de cette validation : 11 décembre 2026 (Europe/Paris). Base avant les correctifs de cette série : `1c78ce654ac9fbb429d1275166d04c581bae91db`. Les résultats bruts sont conservés localement sous `logs/raw/`; ces logs sont ignorés par Git et exclus de l’archive de partage.
 
-## Services réels depuis Chromium 158.0.8127.108
+## Tests automatisés réellement exécutés
 
-Les requêtes sont parties d’une page locale. Les coordonnées de départ étaient publiques et injectées par Playwright dans la géolocalisation du navigateur.
+Commande finale : `npm.cmd --prefix TD5/tests test` — opération `TD5-20261211-SUITE-09`, 16:56:36–16:57:16, code de sortie **0**.
 
-| Vérification | Résultat observé |
-|---|---|
-| Leaflet et fond OpenStreetMap | Carte chargée et tuiles réelles affichées. |
-| IGN, recherche « place massena nice » | HTTP 200, 3 entités. |
-| OSRM/FOSSGIS, appel direct `routed-foot` sur deux points publics de Nice | HTTP 200, code `Ok`, 448,4 m et 360,5 s. Six étapes avec `mode: walking`. |
-| Parcours UI « Place Garibaldi Nice » | IGN HTTP 200, 2 résultats sélectionnables. Sélection de « Place Garibaldi 06300 Nice », puis FOSSGIS HTTP 200. Étapes `walking`, 982 m et 787,9 s. L’interface a indiqué « 982 m · Durée estimée 13 min ». |
-| Babylon.js 8.32.0 | CDN HTTP 200. Initialisation du moteur et flèche affichée en simulation. |
+- **Unitaires Node.js : 9/9 réussis.** GeoJSON longitude/latitude, validation de coordonnées, caps cardinaux, passage 359°/0°, cap capteur et cap Safari, orientation du téléphone, progression à un croisement, retour confirmé, fluctuations GPS, grands sauts, expiration des confirmations après 15 secondes, horodatages inversés/invalides, distance entre la fin du tracé et la destination et signe de rotation Babylon.
+- `node --check` a passé les six fichiers JavaScript contrôlés; `git diff --check` final a terminé sans erreur.
+- **Playwright Chromium 158.0.8127.108 : 10 groupes réussis**, aucune erreur JavaScript non gérée. Le parcours vérifie l’ouverture du guide, les contrôles responsive à 320, 360, 390, 430, 730, 731, 768 et 1280 px, la carte, le GPS simulé et son arrêt/redémarrage, la sélection de destinations, les appels IGN d’adresses et de POI, un itinéraire OSRM simulé, l’arrivée, le retour arrière, le recalcul, les erreurs réseau/HTTP/JSON, les réponses obsolètes, le mode démonstration et la copie des logs expurgés.
+- **Voix simulée dans Playwright :** transcription française fictive, envoi au géocodeur, choix humain parmi plusieurs résultats, index POI, transcription absente des logs, permission refusée, arrêt/redémarrage, fermeture à l’entrée en simulation, API absente et saisie clavier de secours. Ce test n’utilise aucun vrai microphone ni service de reconnaissance.
+- **AR simulée :** refus de permissions, caméra construite à partir d’un flux canvas simulé, arrêt des pistes, destruction du moteur, Babylon.js chargé, et secours 2D lorsque Babylon ou WebGL est indisponible. Ce ne sont pas des essais matériels.
+- **Fin de trajet non routée :** le test simule un itinéraire s’arrêtant à 40 m de sa destination; l’interface affiche l’avertissement et ne déclare pas l’arrivée.
 
-Les réponses réelles IGN et FOSSGIS ont été lues par le JavaScript de la page, ce qui vérifie que les requêtes interorigines étaient acceptées pendant ces essais.
+Les tuiles, résultats IGN, réponses OSRM, coordonnées GPS, capteurs, permissions et flux caméra sont interceptés ou simulés dans la suite automatisée. Les scripts de bibliothèques nécessaires au navigateur ont été chargés pendant les parcours.
 
-## Contrôles automatisés
+## Vérifications d’API réelles
 
-- Node.js 24.16.0, `node --test TD5/tests/navigation.test.mjs` : **5 tests réussis**. Coordonnées GeoJSON, distance et directions cardinales, coupure 359°/0°, caps absolus dans les quatre directions, appareil tenu en portrait ou paysage et incliné, progression et écart au tracé. Les cas du capteur absolu suivent les exemples de calcul du W3C.
-- Playwright 1.66.0 installé par `npm ci`, commande `npm test` exécutée avec Chromium 158.0.8127.108 : **5 tests mathématiques et 7 groupes Playwright réussis**, aucune erreur JavaScript non gérée. Le guide est visible au chargement, repliable et rouvrable. Absence de débordement à 320, 360, 390, 430, 730, 731, 768 et 1280 px; appuis tactiles en 390 × 844, GPS simulé et redémarrage, orientation injectée, résultats IGN et calcul OSRM interceptés, arrivée et recalcul, réponses `NoRoute`, HTTP 429, JSON invalide, annulation et panne réseau, démonstration et copie expurgée, refus GPS/orientation/caméra, exception synchrone de `watchPosition`, fermeture du flux simulé et libération de Babylon, secours 2D lorsque le script ou WebGL est indisponible.
-- Reproductibilité vérifiée après installation propre avec `npm ci --prefix TD5/tests --no-audit --no-fund`, puis nouvelle exécution complète de `npm --prefix TD5/tests test` : succès. `npm --prefix TD5/tests audit --audit-level=moderate` : **0 vulnérabilité signalée** au moment du contrôle.
-- `npm test` démarre son serveur HTTP de test local sur un port libre sous `/r506-multimedia/TD5/` et le ferme en fin d’exécution. La suite confirme que l’application et ses modules se chargent correctement sous le sous-chemin de publication GitHub Pages.
-- Syntaxe des fichiers `app.js`, `ar.js`, `navigation.mjs`, `tests/lancer.mjs` et `tests/parcours.mjs` vérifiée avec `node --check`. `git diff --check` exécuté pour les modifications Git suivies. Vérification du statut Git pour le périmètre des nouveaux fichiers.
+Une poignée de requêtes publiques a été lancée manuellement le 11 décembre 2026; ce ne sont pas des tests répétés à chaque fix GPS.
 
-## Écarts rencontrés et résolution
+- **IGN :** une recherche par défaut `Tour Eiffel` et une recherche `Tour Eiffel Paris` renvoyaient des noms de rues, sans POI du monument. La documentation IGN indique un index des lieux nommés; la requête `index=poi` a réellement renvoyé le POI **Tour Eiffel — Paris — monument**. C’est pourquoi l’application interroge maintenant une fois l’index d’adresses et une fois l’index POI par action, puis fusionne et déduplique jusqu’à cinq résultats. Le test simulé vérifie qu’une erreur HTTP 503 de l’index POI laisse les résultats d’adresse disponibles.
+- **Routage :** la requête réelle `routed-foot/route/v1/driving` a répondu HTTP 200, code `Ok`, 3 337 m, 2 673 s, 59 étapes; toutes les étapes de la réponse avaient `mode=walking`. La documentation/configuration OSRM associe le chemin `routed-foot` au profil `foot`. Il ne s’agit pas d’une requête au serveur automobile.
+- **Limite :** une réussite ponctuelle prouve que les services répondaient à cet instant; elle ne garantit ni disponibilité continue ni accès futur. L’application continue à afficher les erreurs et conserve les fonctions qui ne dépendent pas du service en panne.
 
-- Les requêtes directes lancées via le terminal ont échoué avec `curl (7)`. Le navigateur a pu effectuer les requêtes réelles et lire les réponses.
-- Le premier contrôle navigateur a hérité d’une interception bloquant Leaflet, posée lors du test de panne de P1. Les scénarios ont été isolés dans de nouveaux contextes Playwright.
-- Le test de recalcul était lancé exactement à la destination. L’application a correctement signalé « Départ et destination confondus ». Le test replace le GPS au départ avant d’injecter la réponse `NoRoute`.
-- Une attente de cinq secondes ne suffisait pas pour rejouer le tracé de démonstration. La suite attend maintenant jusqu’à 15 secondes sur ce scénario, sans modifier la vitesse de simulation.
-- La consultation de l’API Device Orientation du W3C et du dépôt public OSRM a confirmé les événements de cap absolu et le profil piéton séparé. Le problème de compatibilité Safari iOS et `webkitCompassHeading` est également signalé dans le dépôt W3C.
-- Un premier lancement propre de `npm test` échouait si le serveur manuel n’était pas actif. Le lanceur crée maintenant le serveur de test et le ferme automatiquement. La suite complète a réussi ensuite.
-- Une exception synchrone de `watchPosition` pouvait interrompre le clic sur « Démarrer le GPS » avant la mise à jour de l’interface. L’application affiche désormais un état explicite et journalise le refus ou l’échec; un scénario Playwright vérifie ce chemin.
-- L’ajout du guide a rendu deux sélecteurs `summary` ambigus dans les tests. Les sélecteurs ciblent maintenant explicitement le guide ou le panneau Diagnostic; la suite complète a réussi ensuite.
+Les sorties réelles détaillées et horodatées sont sous `logs/raw/` et référencées dans `docs/JOURNAL.md`. Des extraits vérifiés et expurgés des chemins locaux sont fournis dans `docs/preuves/`; les journaux bruts ne sont pas inclus dans l’archive Drive. Les opérations SUITE-07 et SUITE-08 ont échoué sur des timestamps dupliqués par la simulation native Playwright, respectivement au scénario de progression et au scénario de fin de route. Les deux contextes de test utilisent désormais un horodatage simulé strictement croissant; SUITE-09 a validé le parcours complet.
 
-## Vérifications physiques restantes
+## Affichage et publication observés
 
-- Android Chrome et iPhone Safari en HTTPS. Vérifier l’autorisation des capteurs et de la caméra arrière, la rotation de la flèche vers des repères connus en portrait et paysage et l’affichage en cas de perturbation du compas.
-- Parcourir réellement un itinéraire, confirmer la réactivité du GPS, la cohérence du guidage et la détection indicative de l’arrivée. Répéter après arrêt et redémarrage.
-- Vérifier sur l’appareil que l’indicateur de la caméra s’éteint à la fermeture ou en quittant la page. Les tests Web ont contrôlé l’état d’un flux simulé.
-- Refaire un essai sur GitHub Pages après publication autorisée. Les fichiers racine, commits, pushes et réglages de publication restent hors des modifications de cette session.
+- Playwright a contrôlé l’absence de débordement horizontal aux huit largeurs indiquées. Des captures locales ont aussi été prises à 390 × 844 (mobile) et 1280 px (ordinateur), puis inspectées visuellement; la carte, le panneau de recherche, le guide et le guidage sont lisibles.
+- L’index public `https://ayoub-regd.github.io/r506-multimedia/` et la page `https://ayoub-regd.github.io/r506-multimedia/TD5/` ont répondu HTTP 200. Les liens du TD5 figurent déjà dans l’index et le README racine.
+- Après le push autorisé, vérifier que les deux URL publiques répondent et que le HTML/JavaScript servi contient le bouton vocal, le garde d’identité de session et la limite de confirmation GPS de 15 000 ms. Les résultats HTTP et marqueurs effectivement observés sont consignés dans le rapport de publication joint à l’archive Drive finale.
 
-## État du dépôt distant
+## Limites et essais encore nécessaires
 
-Le 11 décembre 2026, l’API publique GitHub indiquait que `main` se terminait au commit `d44ff56e6b945dc6cea4274b99252fee94f73db4`, identique au HEAD local. Le dossier `TD5` n’existait pas dans le dépôt distant. Le HTML de l’index distant présentait les liens TD1 à TD4 seulement. L’application n’était donc pas publiée depuis cette branche au moment du contrôle.
+- Utiliser GitHub Pages en HTTPS sur un Android récent avec Chrome et un iPhone avec Safari : autorisations réelles GPS/caméra/capteurs, sélection de la caméra arrière, orientation portrait/paysage, stabilité du compas et libération de la caméra.
+- Parcourir réellement un itinéraire à pied, vérifier le comportement du GPS en rues parallèles ou en perte de signal, puis arrêter et redémarrer les modes.
+- Tester la commande vocale avec l’API native d’un appareil. Selon le navigateur, l’audio peut être envoyé à son service distant; l’interface l’indique. Les résultats vocaux dépendent aussi du géocodeur IGN.
+- Aucun modèle détaillé de monument ni ancrage visuel 3D n’est inclus. La flèche AR est une indication directionnelle qui n’est pas fixée dans le monde réel. Voir `docs/SOURCES.md` pour l’étude des options et les contraintes de licence/WebXR.
+- Le suivi de progression est une estimation GPS. La durée OSRM est estimée; l’itinéraire dépend des données OSM et doit être vérifié sur place. Si OSRM ne rejoint pas précisément le point demandé, l’application signale le segment final non routé.
+
+## Rejouer les tests
+
+Dans PowerShell :
+
+```powershell
+Set-Location .\TD5\tests
+npm ci
+npm test
+```
+
+`npm test` exécute d’abord les tests unitaires puis lance le serveur de test et Playwright. Le lanceur ferme son serveur à la fin. Pour les seuls calculs : `node --test navigation.test.mjs` depuis ce même dossier.
+
+## État Git
+
+La série est destinée à `main`; les changements de code et tests sont limités à `TD5/`. La vérification du SHA local, de `origin/main` et de la propreté Git intervient après le commit et le push autorisés; le résultat final est inclus dans le rapport de publication de l’archive Drive.

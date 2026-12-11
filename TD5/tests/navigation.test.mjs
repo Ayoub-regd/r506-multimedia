@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
     angleRelatif, capAppareil, decrireTrajet, depuisGeoJSON, direction, distance,
-    normaliser, pointSurTrajet, pointValide, progression,
+    DELAI_CONFIRMATION_GPS_MAX_MS, distanceFinTrajet, mettreAJourProgression,
+    normaliser, pointSurTrajet, pointValide, progression, rotationBabylon,
 } from "../navigation.mjs";
 
 const origine = { lat: 0, lng: 0 };
@@ -43,8 +44,12 @@ test("capteur absolu, cap Safari, orientation relative et précision invalide", 
     for (const alpha of [0, 90, 180, 270]) {
         for (const gamma of [-30, 0, 30]) proche(cap(alpha, 90, gamma), normaliser(-alpha - gamma));
     }
-    proche(capAppareil({ absolute: true, alpha: 90, beta: 0, gamma: 0 }, 90), 0);
+    assert.equal(capAppareil({ absolute: true, alpha: 90, beta: 0, gamma: 0 }, 90), null,
+        "À plat, la caméra pointe verticalement : le cap horizontal de sa flèche est indéterminé.");
+    assert.equal(capAppareil({ absolute: true, alpha: 90, beta: null, gamma: null }), null,
+        "Sans beta et gamma, l’axe caméra ne peut pas être projeté.");
     assert.equal(capAppareil({ absolute: false, alpha: 0 }), null);
+    assert.equal(capAppareil({ absolute: true, alpha: 360, beta: 90, gamma: 0 }), null);
     assert.equal(capAppareil({ webkitCompassHeading: 42, webkitCompassAccuracy: -1 }), null);
     assert.equal(capAppareil({ webkitCompassHeading: 42 }, 90), 132);
 });
@@ -61,4 +66,83 @@ test("progression, point de guidage et distance hors tracé", () => {
     proche(apres.lng, fin.lng, 1e-8);
     assert.ok(progression({ lat: -0.001, lng: 0.0005 }, trajet).ecart > 100);
     assert.deepEqual(pointSurTrajet(trajet, trajet.longueur + 10), fin);
+});
+
+test("progression aux croisements, retour confirmé, fluctuations et grands sauts GPS", () => {
+    const croisement = decrireTrajet([
+        { lat: -0.0001, lng: -0.0001 }, { lat: 0.0001, lng: 0.0001 },
+        { lat: 0.0001, lng: -0.0001 }, { lat: -0.0001, lng: 0.0001 },
+    ]);
+    const auCroisement = progression({ lat: 0, lng: 0 }, croisement, 69);
+    assert.ok(auCroisement.metres > 50, "Le point de croisement reste associé à la branche parcourue.");
+
+    const fluctuation = mettreAJourProgression(120, { metres: 115, ecart: 2 }, 10, null, 1000);
+    assert.equal(fluctuation.metres, 120, "Une fluctuation GPS légère ne fait pas reculer le compteur.");
+    const premierRetour = mettreAJourProgression(120, { metres: 100, ecart: 2 }, 10, null, 2000);
+    assert.equal(premierRetour.metres, 120, "Une mesure isolée ne confirme pas le retour.");
+    const memeFix = mettreAJourProgression(120, { metres: 100, ecart: 2 }, 10, premierRetour.enAttente, 2000);
+    assert.equal(memeFix.metres, 120, "Un second rendu du même fix GPS n'est pas une nouvelle confirmation.");
+    const retourConfirme = mettreAJourProgression(120, { metres: 98, ecart: 2 }, 10, memeFix.enAttente, 3000);
+    assert.equal(retourConfirme.metres, 98);
+    assert.equal(retourConfirme.action, "retour-confirme");
+
+    const premierSaut = mettreAJourProgression(20, { metres: 150, ecart: 1 }, 8, null, 4000);
+    assert.equal(premierSaut.metres, 20, "Un grand saut isolé ne déplace pas immédiatement le guidage.");
+    const sautConfirme = mettreAJourProgression(20, { metres: 155, ecart: 1 }, 8, premierSaut.enAttente, 5000);
+    assert.equal(sautConfirme.metres, 155);
+    assert.equal(sautConfirme.action, "saut-confirme");
+
+    const horsRoute = mettreAJourProgression(155, { metres: 400, ecart: 90 }, 8, sautConfirme.enAttente, 6000);
+    assert.equal(horsRoute.metres, 155);
+    assert.equal(horsRoute.enAttente, null);
+    assert.equal(horsRoute.action, "hors-trajet");
+});
+
+test("une confirmation de retour espacée de dix minutes est expirée", () => {
+    assert.equal(DELAI_CONFIRMATION_GPS_MAX_MS, 15_000);
+    const premier = mettreAJourProgression(120, { metres: 100, ecart: 2 }, 10, null, 1000);
+    const mesureTardive = mettreAJourProgression(120, { metres: 99, ecart: 2 }, 10, premier.enAttente, 601000);
+    assert.equal(mesureTardive.metres, 120, "Deux mesures espacées de dix minutes ne confirment pas le même retour.");
+    assert.equal(mesureTardive.action, "confirmation-requise");
+    assert.equal(mesureTardive.enAttente.horodatage, 601000, "La mesure tardive devient le début d'une confirmation neuve.");
+    assert.equal(mesureTardive.confirmationExpiree, true);
+    const confirmeApresNouveauFix = mettreAJourProgression(120,
+        { metres: 98, ecart: 2 }, 10, mesureTardive.enAttente, 602000);
+    assert.equal(confirmeApresNouveauFix.metres, 98, "Un second fix cohérent et récent confirme le retour.");
+    assert.equal(confirmeApresNouveauFix.action, "retour-confirme");
+
+    const borne = mettreAJourProgression(120, { metres: 100, ecart: 2 }, 10, null, 1000);
+    const limite = mettreAJourProgression(120, { metres: 99, ecart: 2 }, 10, borne.enAttente,
+        1000 + DELAI_CONFIRMATION_GPS_MAX_MS);
+    assert.equal(limite.action, "retour-confirme", "La borne de 15 secondes reste incluse.");
+});
+
+test("les mesures GPS invalides et les horodatages inversés vident une confirmation", () => {
+    const premier = mettreAJourProgression(120, { metres: 100, ecart: 2 }, 10, null, 5000);
+    const invalide = mettreAJourProgression(120, { metres: Number.NaN, ecart: 2 }, 10, premier.enAttente, 6000);
+    assert.equal(invalide.action, "mesure-invalide");
+    assert.equal(invalide.enAttente, null);
+    const heureInvalide = mettreAJourProgression(120, { metres: 99, ecart: 2 }, 10,
+        premier.enAttente, Number.NaN);
+    assert.equal(heureInvalide.action, "mesure-invalide");
+    assert.equal(heureInvalide.enAttente, null);
+
+    const horlogeInversee = mettreAJourProgression(120, { metres: 99, ecart: 2 }, 10,
+        premier.enAttente, 4999);
+    assert.equal(horlogeInversee.metres, 120);
+    assert.equal(horlogeInversee.action, "confirmation-requise");
+    assert.equal(horlogeInversee.enAttente.horodatage, 4999);
+    assert.equal(horlogeInversee.confirmationExpiree, true);
+});
+
+test("fin calculée distincte de la destination et signe de rotation Babylon", () => {
+    const destination = { lat: 43.69704, lng: 7.27175 };
+    const longitudePar40m = 40 / (6371000 * Math.cos(destination.lat * Math.PI / 180)) * 180 / Math.PI;
+    const fin = { lat: destination.lat, lng: destination.lng - longitudePar40m };
+    const trajet = decrireTrajet([{ lat: 43.6973, lng: 7.2706 }, fin]);
+    proche(distanceFinTrajet(trajet, destination), 40, 0.01);
+    assert.equal(distanceFinTrajet(trajet, { lat: 91, lng: 0 }), null);
+    proche(rotationBabylon(90), -Math.PI / 2);
+    proche(rotationBabylon(-90), Math.PI / 2);
+    assert.equal(rotationBabylon(null), null);
 });

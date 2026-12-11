@@ -21,7 +21,7 @@
         <div class="guide-contenu">
             <ol class="guide-etapes">
                 <li><strong>Obtenir votre position.</strong> Appuyez sur « Démarrer le GPS » et autorisez la géolocalisation. Le cercle autour du point indique la précision annoncée. « Recentrer » ramène la carte sur votre position; « Arrêter le GPS » coupe le suivi.</li>
-                <li><strong>Choisir une destination.</strong> Touchez un endroit sur la carte, ou saisissez un lieu puis appuyez sur « Rechercher ». Sélectionnez ensuite un résultat dans la liste.</li>
+                <li><strong>Choisir une destination.</strong> Touchez un endroit sur la carte, saisissez un lieu puis « Rechercher », ou dites-le avec « Recherche vocale ». Sélectionnez ensuite un résultat dans la liste; la voix ne choisit jamais la destination à votre place.</li>
                 <li><strong>Calculer le trajet.</strong> Appuyez sur « Calculer l’itinéraire » pour afficher le trajet piéton, la distance et la durée estimée. Le bouton reste désactivé tant que la destination ou une position GPS assez récente et précise manque. « Recalculer » demande un nouveau trajet depuis votre position actuelle.</li>
                 <li><strong>Suivre la direction.</strong> « Activer la boussole » demande l’autorisation des capteurs et fait tourner la flèche selon l’orientation du téléphone. Tenez-le redressé, écran face à vous.</li>
                 <li><strong>Ouvrir la vue AR.</strong> Autorisez la caméra si le navigateur le demande. La flèche 3D indique la direction sur la vidéo; elle n’est pas fixée sur un objet réel. « Fermer » coupe la caméra. Cette fonction demande une page HTTPS sur smartphone.</li>
@@ -37,8 +37,10 @@
                 <div class="actions recherche">
                     <input type="search" id="adresse" minlength="3" maxlength="160" required placeholder="Ex. Place Masséna, Nice">
                     <button id="chercher">Rechercher</button>
+                    <button id="voix" type="button" aria-describedby="note-voix">Recherche vocale</button>
                 </div>
             </form>
+            <p id="note-voix" class="note-voix">Le navigateur peut envoyer l’audio à son service de reconnaissance. Le texte reconnu est recherché par IGN; vous choisissez ensuite un résultat. Le micro démarre seulement après votre clic.</p>
             <p id="statut-recherche" role="status"></p>
             <ul id="resultats" aria-label="Résultats IGN" hidden></ul>
             <p id="statut-carte" role="status"></p>
@@ -60,6 +62,7 @@
             </div>
             <p id="statut-trajet" role="status">Choisissez une destination et démarrez le GPS.</p>
             <p id="resume-trajet" class="resume-trajet" hidden></p>
+            <p id="fin-trajet" class="fin-trajet" role="status" hidden></p>
             <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
             <p id="direction">Direction indisponible.</p>
             <p id="indication">Le guidage s’actualise avec la position et le cap du téléphone.</p>

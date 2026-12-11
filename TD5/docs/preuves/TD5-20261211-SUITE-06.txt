@@ -1,0 +1,36 @@
+ID=TD5-20261211-SUITE-06
+START=2026-12-11T15:21:02.6374272+01:00
+END=2026-12-11T15:21:31.5001477+01:00
+COMMAND=npm.cmd --prefix TD5/tests test
+EXIT_CODE=0
+STDERR=vide (0 octet)
+
+> test
+> node --test navigation.test.mjs && node lancer.mjs
+
+✔ géométrie GeoJSON en longitude/latitude et validation
+✔ caps cardinaux, même point et ligne de changement de date
+✔ passage par zéro et rotation relative
+✔ capteur absolu, cap Safari, orientation relative et précision invalide
+✔ progression, point de guidage et distance hors tracé
+✔ progression aux croisements, retour confirmé, fluctuations et grands sauts GPS
+✔ fin calculée distincte de la destination et signe de rotation Babylon
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+[TEST] Navigateur chromium 158.0.8127.108.
+[TEST] Guide visible et repliable, mise en page responsive, sélection sur carte, GPS simulé, arrêt et redémarrage.
+[TEST] Résultats IGN, itinéraire piéton simulé, progression, arrivée, recalcul et erreurs NoRoute, HTTP 429 et JSON.
+[TEST] Annulation d’une réponse obsolète, panne réseau, hors connexion et JSON invalide.
+[TEST] Démonstration, cap simulé, pause, rejouer, arrivée, sortie, diagnostics expurgés.
+[TEST] Refus GPS/orientation/caméra, GPS ancien/imprécis, Babylon réel, arrêt du flux simulé et libération du moteur.
+[TEST] Babylon indisponible : flèche 2D et fermeture de la vue.
+[TEST] WebGL indisponible avec Babylon chargé : flèche 2D opérationnelle.
+[TEST] Recherche vocale simulée : résultats IGN, sélection humaine, permission refusée, arrêt et nettoyage; transcription absente des logs.
+[TEST] API vocale absente : message clair et recherche clavier préservée.
+[TEST] Fin OSRM distante de 40 m : avertissement explicite et absence de fausse arrivée.

@@ -21,6 +21,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         }
     }
     const cliquer = id => page.locator("#" + id).click();
+    const envoyerFixGPS = mesure => page.evaluate(m => window.testGPSFix(m), mesure);
     const ign = "https://data.geopf.fr/geocodage/search**";
     const foot = "https://routing.openstreetmap.de/routed-foot/**";
     const routeFictive = {
@@ -42,6 +43,28 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await contexte.route("https://tile.openstreetmap.org/**", tuile);
         await contexte.addInitScript(() => {
             DeviceOrientationEvent.requestPermission = async () => "granted";
+            let prochainSuivi = 0;
+            let suiviActif = null;
+            let horodatageGPS = Date.now();
+            const callbacksGPS = new Map();
+            Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+                watchPosition(succes) {
+                    suiviActif = ++prochainSuivi;
+                    callbacksGPS.set(suiviActif, succes);
+                    return suiviActif;
+                },
+                clearWatch(id) {
+                    callbacksGPS.delete(id);
+                    if (suiviActif === id) suiviActif = null;
+                },
+            } });
+            window.testGPSFix = ({ latitude, longitude, accuracy }) => {
+                const succes = callbacksGPS.get(suiviActif);
+                if (!succes) throw new Error("Aucun suivi GPS simulé actif.");
+                horodatageGPS = Math.max(Date.now(), horodatageGPS + 1);
+                succes({ coords: { latitude, longitude, accuracy }, timestamp: horodatageGPS });
+            };
+            window.testGPSInvalide = () => window.testGPSFix({ latitude: Number.NaN, longitude: 7.2706, accuracy: 10 });
             Object.defineProperty(navigator.clipboard, "writeText", {
                 value: async texte => { window.testCopie = texte; },
             });
@@ -78,11 +101,13 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         assert(await carte.locator(".leaflet-marker-icon").count() === 1, "Marqueur de destination unique.");
         await lire("indication", "Une position récente");
         await cliquer("demarrer");
+        await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
         await lire("statut-gps", "10 m");
         await lire("indication", "à vol d’oiseau");
         await cliquer("arreter");
         await lire("statut-gps", "GPS arrêté");
         await cliquer("demarrer");
+        await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
         await lire("statut-gps", "GPS actif");
         await cliquer("orientation");
         await lire("statut-orientation", "En attente");
@@ -106,13 +131,43 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         assert(urlTrajet.includes("7.270600,43.697300;7.271750,43.697040"), "Les coordonnées OSRM sont en longitude,latitude.");
         assert(urlTrajet.includes("overview=full&steps=true&geometries=geojson"), "Paramètres OSRM attendus.");
         await lire("indication", " m environ le long du tracé");
-        await contexte.setGeolocation({ latitude: 43.69755, longitude: 7.27125, accuracy: 11 });
+        const metresRestants = async () => {
+            const texteIndication = await page.locator("#indication").textContent();
+            const valeur = texteIndication.match(/([\d\s]+) m environ le long du tracé/);
+            assert(valeur, "La distance restante le long du trajet doit être lisible.");
+            return Number(valeur[1].replace(/\s/g, ""));
+        };
+        await envoyerFixGPS({ latitude: 43.69755, longitude: 7.27125, accuracy: 11 });
         await lire("statut-gps", "11 m");
         assert(appels === 1, "Le GPS ne doit pas déclencher de nouveau calcul.");
-        await contexte.setGeolocation({ latitude: 43.69704, longitude: 7.27175, accuracy: 15 });
+        const avantRetour = await metresRestants();
+        await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
+        await lire("indication", "Attente d’une seconde mesure GPS");
+        await envoyerFixGPS({ latitude: 43.69731, longitude: 7.27062, accuracy: 10 });
+        await lire("indication", " m environ le long du tracé");
+        const apresRetour = await metresRestants();
+        assert(apresRetour > avantRetour + 30,
+            `Reproduction A — le restant doit augmenter au retour sur ses pas; avant=${avantRetour} m, après=${apresRetour} m.`);
+
+        await envoyerFixGPS({ latitude: 43.69704, longitude: 7.27175, accuracy: 15 });
+        await lire("indication", "Saut GPS détecté");
+        await page.evaluate(() => window.testGPSInvalide());
+        await lire("statut-gps", "Position invalide ignorée");
+        await envoyerFixGPS({ latitude: 43.697045, longitude: 7.27175, accuracy: 15 });
+        await lire("indication", "Saut GPS détecté");
+        await envoyerFixGPS({ latitude: 43.69705, longitude: 7.27175, accuracy: 15 });
         await lire("indication", "Arrivée probable");
-        await contexte.setGeolocation({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
+
+        await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
+        await lire("indication", "Retour détecté");
+        await cliquer("arreter");
+        await lire("statut-gps", "GPS arrêté");
+        await cliquer("demarrer");
+        await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
         await lire("statut-gps", "10 m");
+        await lire("indication", "Retour détecté");
+        await envoyerFixGPS({ latitude: 43.69731, longitude: 7.27062, accuracy: 10 });
+        await lire("indication", " m environ le long du tracé");
         await apresLimite();
         repondreRoute = route => route.fulfill({ status: 400, json: { code: "NoRoute" } });
         await cliquer("calculer");
@@ -306,6 +361,208 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
     } finally {
         await sansWebGL.close();
     }
+
+    const voix = await browser.newContext();
+    try {
+        await voix.route("https://tile.openstreetmap.org/**", tuile);
+        await voix.addInitScript(() => {
+            window.testVoiceMode = "success";
+            window.testVoiceAbortCount = 0;
+            window.testVoiceSessions = [];
+            window.SpeechRecognition = class {
+                constructor() { window.testVoiceSessions.push(this); }
+                start() {
+                    setTimeout(() => {
+                        this.onstart?.();
+                        if (window.testVoiceMode === "wait") return;
+                        if (window.testVoiceMode === "denied") this.onerror?.({ error: "not-allowed" });
+                        else if (window.testVoiceMode === "success") this.onresult?.({ results: [[{ transcript: "Tour Eiffel" }]] });
+                        this.onend?.();
+                    }, 0);
+                }
+                stop() { this.onend?.(); }
+                abort() { window.testVoiceAbortCount++; this.onend?.(); }
+            };
+        });
+        const rechercheVocale = await voix.newPage();
+        rechercheVocale.on("pageerror", erreur => erreurs.push(erreur.message));
+        let texteRequete = "";
+        let indexRequeteVocale = [];
+        let echecPOI = false;
+        const attendreEtatVocal = async fragment => {
+            try {
+                await rechercheVocale.waitForFunction(fragment =>
+                    document.querySelector("#statut-recherche").textContent.includes(fragment), fragment, { timeout: 5000 });
+            } catch {
+                const etat = await rechercheVocale.evaluate(() => ({
+                    statut: document.querySelector("#statut-recherche").textContent,
+                    bouton: document.querySelector("#voix").textContent,
+                    appuye: document.querySelector("#voix").getAttribute("aria-pressed"),
+                    diagnostic: document.querySelector("#etat-diagnostic").innerText,
+                }));
+                throw new Error("État vocal non atteint : " + JSON.stringify(etat));
+            }
+        };
+        await voix.route(ign, route => {
+            const url = new URL(route.request().url());
+            texteRequete = url.searchParams.get("q") ?? "";
+            const index = url.searchParams.get("index") ?? "address";
+            indexRequeteVocale.push(index);
+            if (echecPOI && index === "poi") return route.fulfill({ status: 503, json: { message: "Test" } });
+            const features = index === "poi" ? [
+                { geometry: { type: "Point", coordinates: [2.29424, 48.858264] }, properties: {
+                    toponym: "Tour Eiffel", city: ["Paris"], category: ["monument"], score: 0.91,
+                } },
+            ] : [
+                { geometry: { type: "Point", coordinates: [2.295, 48.8585] }, properties: { label: "Avenue Gustave Eiffel, Paris" } },
+            ];
+            return route.fulfill({ json: { features } });
+        });
+        await rechercheVocale.goto(base, { waitUntil: "domcontentloaded" });
+        await rechercheVocale.locator("#voix").click();
+        await rechercheVocale.waitForFunction(() => document.querySelectorAll("#resultats button").length === 2);
+        assert(await rechercheVocale.locator("#adresse").inputValue() === "Tour Eiffel", "Le texte reconnu remplit la recherche.");
+        assert(texteRequete === "Tour Eiffel", "Le texte reconnu est transmis au géocodeur IGN.");
+        assert(indexRequeteVocale.includes("address") && indexRequeteVocale.includes("poi"),
+            "La recherche consulte les adresses et l’index IGN des points d’intérêt.");
+        assert((await rechercheVocale.locator("#destination").textContent()).includes("Touchez la carte"),
+            "La voix affiche des résultats sans sélectionner automatiquement une destination.");
+        await rechercheVocale.getByRole("button", { name: /Tour Eiffel · Paris · monument/ }).click();
+        assert((await rechercheVocale.locator("#destination").textContent()).includes("Tour Eiffel · Paris · monument"),
+            "L’utilisateur choisit explicitement le résultat vocal.");
+        await rechercheVocale.locator("#diagnostic summary").click();
+        assert(!(await rechercheVocale.locator("#journal").textContent()).includes("Tour Eiffel"),
+            "La transcription personnelle n’apparaît pas dans les logs.");
+
+        echecPOI = true;
+        await apresLimite();
+        await rechercheVocale.locator("#adresse").fill("adresse partielle");
+        await rechercheVocale.locator("#chercher").click();
+        await rechercheVocale.waitForFunction(() => document.querySelector("#statut-recherche").textContent.includes("Certains résultats IGN sont indisponibles"));
+        assert(await rechercheVocale.locator("#resultats button").count() === 1,
+            "Les résultats d’adresses restent disponibles quand l’index POI échoue.");
+        echecPOI = false;
+
+        await rechercheVocale.evaluate(() => { window.testVoiceMode = "denied"; });
+        await rechercheVocale.locator("#voix").click();
+        await attendreEtatVocal("Permission du microphone refusée");
+        await rechercheVocale.evaluate(() => { window.testVoiceMode = "wait"; });
+        await rechercheVocale.locator("#voix").click();
+        await attendreEtatVocal("Écoute active");
+        const sessionEnErreur = await rechercheVocale.evaluate(() => window.testVoiceSessions.length - 1);
+        await rechercheVocale.evaluate(index => window.testVoiceSessions[index].onerror({ error: "network" }), sessionEnErreur);
+        await attendreEtatVocal("Réseau vocal indisponible");
+        await rechercheVocale.locator("#voix").click();
+        await attendreEtatVocal("Écoute active");
+        const nouvelleSession = await rechercheVocale.evaluate(() => window.testVoiceSessions.length - 1);
+        await rechercheVocale.evaluate(index => window.testVoiceSessions[index].onend(), sessionEnErreur);
+        const etatNouvelleSession = await rechercheVocale.evaluate(() => ({
+            label: document.querySelector("#voix").textContent,
+            appuye: document.querySelector("#voix").getAttribute("aria-pressed"),
+            statut: document.querySelector("#statut-recherche").textContent,
+        }));
+        assert(etatNouvelleSession.appuye === "true"
+            && etatNouvelleSession.label === "Arrêter l’écoute"
+            && etatNouvelleSession.statut.includes("Écoute active"),
+        "La fin tardive d’une ancienne session ne modifie pas la nouvelle écoute.");
+        await rechercheVocale.evaluate(index => window.testVoiceSessions[index].onend(), nouvelleSession);
+        await attendreEtatVocal("Écoute terminée sans résultat");
+        await rechercheVocale.locator("#voix").click();
+        await attendreEtatVocal("Écoute active");
+        await rechercheVocale.locator("#voix").click();
+        await rechercheVocale.waitForFunction(() => document.querySelector("#voix").textContent === "Recherche vocale");
+        await rechercheVocale.locator("#voix").click();
+        await attendreEtatVocal("Écoute active");
+        await rechercheVocale.locator("#demo").click();
+        assert(await rechercheVocale.evaluate(() => window.testVoiceAbortCount === 1),
+            "Le mode démonstration arrête une écoute vocale active.");
+        resultats.push("Recherche vocale simulée : résultat IGN, permission refusée, callback obsolète ignoré, arrêt/redémarrage; transcription absente des logs.");
+    } finally {
+        await voix.close();
+    }
+
+    const sansVoix = await browser.newContext();
+    try {
+        await sansVoix.route("https://tile.openstreetmap.org/**", tuile);
+        await sansVoix.addInitScript(() => {
+            Object.defineProperty(window, "SpeechRecognition", { value: undefined, configurable: true });
+            Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined, configurable: true });
+        });
+        const fallback = await sansVoix.newPage();
+        fallback.on("pageerror", erreur => erreurs.push(erreur.message));
+        await fallback.goto(base, { waitUntil: "domcontentloaded" });
+        await fallback.locator("#voix").click();
+        await fallback.waitForFunction(() => document.querySelector("#statut-recherche").textContent.includes("indisponible dans ce navigateur"));
+        assert(await fallback.locator("#adresse").isEnabled(), "La recherche saisie reste utilisable sans API vocale.");
+        resultats.push("API vocale absente : message clair et recherche clavier préservée.");
+    } finally {
+        await sansVoix.close();
+    }
+
+    const finRoute = await browser.newContext({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+        geolocation: { latitude: 43.6973, longitude: 7.2706, accuracy: 10 },
+        permissions: ["geolocation"],
+    });
+    try {
+        await finRoute.addInitScript(() => {
+            let prochainSuivi = 0;
+            let suiviActif = null;
+            let horodatageGPS = Date.now();
+            const callbacksGPS = new Map();
+            Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+                watchPosition(succes) {
+                    suiviActif = ++prochainSuivi;
+                    callbacksGPS.set(suiviActif, succes);
+                    return suiviActif;
+                },
+                clearWatch(id) {
+                    callbacksGPS.delete(id);
+                    if (suiviActif === id) suiviActif = null;
+                },
+            } });
+            window.testGPSFix = ({ latitude, longitude, accuracy }) => {
+                const succes = callbacksGPS.get(suiviActif);
+                if (!succes) throw new Error("Aucun suivi GPS simulé actif.");
+                horodatageGPS = Math.max(Date.now(), horodatageGPS + 1);
+                succes({ coords: { latitude, longitude, accuracy }, timestamp: horodatageGPS });
+            };
+        });
+        await finRoute.route("https://tile.openstreetmap.org/**", tuile);
+        await finRoute.route(ign, route => route.fulfill({ json: { features: [
+            { geometry: { type: "Point", coordinates: [7.27175, 43.69704] }, properties: { label: "Destination test publique" } },
+        ] } }));
+        await finRoute.route(foot, route => route.fulfill({ json: {
+            code: "Ok",
+            routes: [{ geometry: { type: "LineString", coordinates: [
+                [7.2706, 43.6973], [7.27125, 43.69755], [7.27175, 43.6974],
+            ] }, distance: 134, duration: 105 }],
+        } }));
+        const terminaison = await finRoute.newPage();
+        terminaison.on("pageerror", erreur => erreurs.push(erreur.message));
+        await terminaison.goto(base, { waitUntil: "domcontentloaded" });
+        await terminaison.locator("#adresse").fill("Destination test");
+        await terminaison.locator("#chercher").click();
+        await terminaison.getByRole("button", { name: "Destination test publique" }).click();
+        await terminaison.locator("#demarrer").click();
+        await terminaison.evaluate(() => window.testGPSFix({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 }));
+        await terminaison.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("GPS actif"));
+        await terminaison.locator("#calculer").click();
+        await terminaison.waitForFunction(() => document.querySelector("#fin-trajet").textContent.includes("40 m de la destination"));
+        assert(await terminaison.locator("#fin-trajet").isVisible(), "L’écart final non routé est signalé.");
+        await terminaison.evaluate(() => window.testGPSFix({ latitude: 43.6974, longitude: 7.27175, accuracy: 11 }));
+        await terminaison.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("Précision 11 m"));
+        await terminaison.waitForFunction(() => document.querySelector("#indication").textContent.includes("Saut GPS détecté"));
+        await terminaison.evaluate(() => window.testGPSFix({ latitude: 43.697405, longitude: 7.27175, accuracy: 12 }));
+        await terminaison.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("Précision 12 m"));
+        await terminaison.waitForFunction(() => document.querySelector("#indication").textContent.includes("Fin du trajet calculé"));
+        assert(!(await terminaison.locator("#indication").textContent()).includes("Arrivée probable"),
+            "Une destination éloignée de la fin de route n’est pas annoncée comme atteinte.");
+        resultats.push("Fin OSRM distante de 40 m : avertissement explicite et absence de fausse arrivée.");
+    } finally {
+        await finRoute.close();
+    }
+
     assert(erreurs.length === 0, "Erreurs JavaScript non gérées : " + erreurs.join("; "));
     return resultats;
 }

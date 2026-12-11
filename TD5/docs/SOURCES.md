@@ -1,0 +1,36 @@
+# Sources et étude de faisabilité
+
+Sources consultées le 11 décembre 2026. Les réponses d’API réellement observées sont consignées séparément dans `JOURNAL.md`; une documentation décrit un service, elle ne prouve pas sa disponibilité future.
+
+## APIs utilisées
+
+- **Géocodage IGN / Géoplateforme** — [Guide officiel du géocodage](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/) et [endpoint de recherche POI](https://data.geopf.fr/geocodage/search?q=Tour%20Eiffel&index=poi&limit=5). La documentation indique que les lieux nommés viennent des POI de la BD TOPO® et accepte `index=poi`. Pour chaque saisie, l’application interroge en parallèle l’index par défaut des adresses et l’index `poi`, avec `limit=5` sur chacun; elle fusionne, classe, déduplique et affiche jusqu’à cinq choix. Un échec partiel conserve les résultats de l’autre index. La limite IGN est de 50 requêtes/s par adresse IP; l’interface limite l’action de recherche à une fois par seconde (au plus deux appels par action).
+- **OSRM** — [API HTTP officielle](https://project-osrm.org/docs/v26.4.0/http#route-service) décrit le service `route`, l’ordre longitude/latitude et les réponses route/steps. La documentation précise qu’un profil est choisi dans l’URL, mais qu’il représente le profil de transport avec lequel le graphe a été préparé.
+- **FOSSGIS / routed-foot** — [configuration du frontend Project OSRM](https://github.com/Project-OSRM/osrm-frontend#recommended-multiple-profiles-with-osrm_modes) associe l’URL `https://routing.openstreetmap.de/routed-foot` au profil `foot`. Le chemin transmis par l’API conserve le segment `driving` exigé par ce service. Aucun endpoint automobile n’est utilisé en secours.
+- **Tuiles OSM** — [politique officielle des serveurs de tuiles](https://operations.osmfoundation.org/policies/tiles/). L’application utilise le serveur public avec attribution, sans préchargement massif ni tuiles hors ligne.
+- **Orientation** — [spécification W3C Device Orientation](https://www.w3.org/TR/orientation-event/#calculating-compass-heading), version Candidate Recommendation Draft du 18 novembre 2026. Le calcul du cap tient compte de l’axe arrière de la caméra et projette celui-ci sur le plan horizontal; les tests couvrent les orientations cardinales et des inclinaisons. La spécification est un document de travail, et non une preuve du comportement de chaque téléphone.
+- **Caméra** — [MDN `MediaDevices.getUserMedia`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). L’accès exige un contexte sécurisé et une permission navigateur; la piste vidéo est arrêtée à la fermeture de la vue.
+- **Voix** — [MDN, utilisation de la Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) précise que le navigateur peut reconnaître localement ou envoyer l’audio à un service distant; [MDN `processLocally`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally) précise que le mode local impose la reconnaissance sur l’appareil et dépend d’un pack linguistique. Le prototype laisse le navigateur décider et l’indique à côté du bouton. Il ne journalise pas l’audio ou le texte reconnu; le texte est envoyé à IGN pour géocodage.
+- **Sessions vocales asynchrones** — les pages MDN [`SpeechRecognition.error`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/error_event) et [`SpeechRecognition.end`](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/end_event) décrivent deux événements distincts. L’application vérifie l’identité de l’instance active dans chaque callback; elle ne suppose pas que l’événement de fin d’une ancienne instance arrive avant le prochain démarrage.
+- **Âge d’une position GPS** — MDN définit [`GeolocationPosition.timestamp`](https://developer.mozilla.org/en-US/docs/Web/API/GeolocationPosition/timestamp) comme l’heure d’acquisition, en millisecondes Unix. [`watchPosition()`](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/watchPosition) appelle le callback lors des mises à jour de position; la documentation ne fixe pas une cadence à utiliser comme garantie. Le délai applicatif de confirmation est donc borné à 15 000 ms, au lieu de déduire une fréquence de callback.
+
+## Étude — modèles de monuments 3D
+
+**Conclusion pour cette version :** la recherche vocale peut proposer un monument comme point d’intérêt IGN — une requête réelle `index=poi` pour « Tour Eiffel » a renvoyé le POI Tour Eiffel à Paris — mais aucun modèle de monument n’est téléchargé, distribué ou placé dans l’image caméra. Aucun modèle précis de Tour Eiffel avec une licence de redistribution vérifiée n’a été retenu. La flèche Babylon.js reste une indication de direction et n’est pas ancrée dans le monde réel.
+
+| Piste | Ce qu’elle apporte | Limite pour un monument détaillé |
+|---|---|---|
+| OpenStreetMap Simple 3D Buildings | Des attributs de volume, hauteur, étages et forme de toit selon [S3DB](https://wiki.openstreetmap.org/wiki/S3DB). | Une géométrie schématique quand les attributs existent; couverture et niveau de détail variables. Ce n’est pas un catalogue garanti de maquettes réalistes de monuments. |
+| IGN MNT LiDAR HD | Le [jeu de données public](https://www.data.gouv.fr/datasets/mnt-lidar-hd) fournit un modèle numérique de terrain en GeoTIFF avec altitude sur une grille. | Décrit le terrain, pas le maillage 3D individuel de la Tour Eiffel ou d’un monument. |
+| iTowns / 3D Tiles | La [documentation iTowns](https://www.itowns-project.org/itowns/docs/) couvre les couches raster, vecteur et la visualisation 3D Tiles géographique. | Moteur de visualisation; il faut encore trouver ou produire un jeu de modèles géolocalisés, vérifier les licences et ajouter une chaîne de conversion. |
+| Modèle GLB isolé | Babylon.js sait afficher un modèle 3D statique provenant d’un asset choisi. | Chaque fichier doit être audité séparément : licence permettant l’usage et la redistribution, attribution, origine, taille et droit d’intégration dans le dépôt. Aucune licence générale ne peut être déduite du site qui héberge le modèle. |
+| Ancrage AR géographique | Une position et un cap peuvent orienter approximativement un modèle. | GPS et boussole seuls ne donnent pas un ancrage visuel stable : dérive, échelle, hauteur, parallaxe et calibration restent à traiter. WebXR hit-test peut aider à poser un objet sur une surface, mais [MDN le marque expérimental et non largement disponible](https://developer.mozilla.org/en-US/docs/Web/API/XRSession/requestHitTestSource); il requiert aussi HTTPS et un appareil/navigateur compatibles. |
+
+### Suite raisonnable
+
+1. Commencer par une fiche de monument et un modèle GLB autonome, non ancré, à afficher dans une scène Babylon séparée.
+2. N’intégrer le modèle qu’après archivage de sa provenance, de sa licence et de l’attribution obligatoire.
+3. Étudier l’ancrage WebXR comme une fonctionnalité distincte, avec détection de capacités et repli 2D; ne pas le présenter comme géolocalisation précise.
+4. Tester sur les appareils réellement visés avant d’annoncer la compatibilité AR.
+
+Cette piste n’a pas été ajoutée au code de navigation : elle augmenterait les risques de dépendances, de performance et de droits sans améliorer le guidage actuellement validé.

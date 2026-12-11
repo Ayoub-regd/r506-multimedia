@@ -1,0 +1,57 @@
+Extraits expurgés provenant des stdout/stderr conservés sous logs/raw.
+Les chemins absolus, numéros de ligne et traces Node.js sont volontairement retirés.
+
+ID=TD5-20261211-REPRO-A
+COMMAND=npm.cmd --prefix TD5/tests test
+EXIT_CODE=1
+STDERR_EXCERPT=Error: Reproduction A — le restant doit augmenter au retour sur ses pas; avant=70 m, après=70 m.
+CAUSE=La progression précédente ne pouvait pas diminuer après le premier passage.
+
+ID=TD5-20261211-REPRO-B
+COMMAND=node TD5/logs/raw/reproduire-fin-route.mjs
+EXIT_CODE=0
+STDOUT_EXCERPT={"ecartFinDestinationM":39.99997360860055,"longueurRouteM":59.893036833046054,"restantAfficheM":0}
+CAUSE=Le restant routé atteignait zéro alors que la fin OSRM restait environ 40 m du point choisi.
+
+ID=TD5-20261211-UNIT-01
+COMMAND=node --test TD5/tests/navigation.test.mjs
+EXIT_CODE=1
+STDOUT_EXCERPT=AssertionError: 2291.829657317744 attendu près de 40
+CAUSE=Fixture du test avec conversion degrés/radians incorrecte; corrigée avant UNIT-02.
+
+ID=TD5-20261211-UNIT-02
+COMMAND=node --test TD5/tests/navigation.test.mjs
+EXIT_CODE=0
+STDOUT_EXCERPT=tests 7; pass 7; fail 0
+
+ID=TD5-20261211-VOICE-REPRO-01
+COMMAND=node TD5/logs/raw/reproduire-voix-obsolete.mjs
+EXIT_CODE=1
+INPUT=Écoute A active; son événement error(network) libère A; écoute B démarre; onend est appelé tardivement sur A.
+STDOUT_EXCERPT=SESSION_ACTIVE_AVANT={"bouton":"Arrêter l’écoute","appuye":"true","statut":"Écoute active. Dites une adresse ou un nom de lieu."}
+STDOUT_EXCERPT=APRES_END_ANCIENNE_SESSION={"bouton":"Recherche vocale","appuye":"false","statut":"Écoute terminée sans résultat. Saisissez votre recherche."}
+STDERR_EXCERPT=REPRODUCTION_CONFIRMED=une ancienne session a modifié le nouvel état vocal
+CAUSE=onend ne vérifiait pas que son objet SpeechRecognition était toujours l’instance active.
+
+ID=TD5-20261211-GPS-REPRO-01
+COMMAND=node --test TD5/tests/navigation.test.mjs
+EXIT_CODE=1
+INPUT=précédent=120 m, précision=10 m; estimation=100 m et écart=2 m à t=1000 ms, puis estimation=99 m et écart=2 m à t=601000 ms.
+STDOUT_EXCERPT=7 pass; 1 fail; Deux mesures espacées de dix minutes ne confirment pas le même retour.
+STDOUT_EXCERPT=AssertionError: 99 !== 120
+CAUSE=La confirmation GPS n’avait aucune limite d’âge.
+CORRECTION=DELAI_CONFIRMATION_GPS_MAX_MS=15000; une mesure après expiration devient la première d’une nouvelle paire.
+
+ID=TD5-20261211-SUITE-07
+COMMAND=npm.cmd --prefix TD5/tests test
+EXIT_CODE=1
+STDERR_EXCERPT=Échec Playwright : une progression le long du tracé était attendue; statut obtenu « Retour détecté. Attente d’une seconde mesure GPS… ».
+CAUSE=Le mock natif Playwright produisait deux fixes avec le même timestamp; la logique du produit les écartait comme un seul fix.
+CORRECTION=Le scénario emploie maintenant un mock GPS déterministe avec timestamps croissants.
+
+ID=TD5-20261211-SUITE-08
+COMMAND=npm.cmd --prefix TD5/tests test
+EXIT_CODE=1
+STDERR_EXCERPT=TimeoutError après 30 s en attendant « Fin du trajet calculé » dans le scénario de fin de route.
+CAUSE=Le contexte Playwright distinct utilisait encore le timestamp natif du GPS simulé; le deuxième fix ne confirmait pas une nouvelle mesure.
+CORRECTION=Le contexte emploie le même mock GPS déterministe; la recette SUITE-09 complète réussit ensuite.
