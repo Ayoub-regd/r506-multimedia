@@ -1,0 +1,11 @@
+{
+    "name": "ar-navigator-tests",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --test navigation.test.mjs && node lancer.mjs"
+    },
+    "devDependencies": {
+        "playwright": "1.66.0"
+    }
+}

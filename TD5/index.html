@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AR Navigator — TD5</title>
+    <link id="leaflet-css" rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="./style.css">
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="./app.js"></script>
+</head>
+<body>
+<main>
+    <header>
+        <div><h1>AR Navigator</h1><p>Navigation à pied</p></div>
+        <strong id="mode" class="mode">Mode réel</strong>
+    </header>
+    <p id="connexion" role="status" hidden>Hors connexion. Les services en ligne peuvent être indisponibles.</p>
+    <details id="guide-utilisation" class="guide" open>
+        <summary>Guide de démarrage — comment utiliser l’application ?</summary>
+        <div class="guide-contenu">
+            <ol class="guide-etapes">
+                <li><strong>Obtenir votre position.</strong> Appuyez sur « Démarrer le GPS » et autorisez la géolocalisation. Le cercle autour du point indique la précision annoncée. « Recentrer » ramène la carte sur votre position; « Arrêter le GPS » coupe le suivi.</li>
+                <li><strong>Choisir une destination.</strong> Touchez un endroit sur la carte, ou saisissez un lieu puis appuyez sur « Rechercher ». Sélectionnez ensuite un résultat dans la liste.</li>
+                <li><strong>Calculer le trajet.</strong> Appuyez sur « Calculer l’itinéraire » pour afficher le trajet piéton, la distance et la durée estimée. Le bouton reste désactivé tant que la destination ou une position GPS assez récente et précise manque. « Recalculer » demande un nouveau trajet depuis votre position actuelle.</li>
+                <li><strong>Suivre la direction.</strong> « Activer la boussole » demande l’autorisation des capteurs et fait tourner la flèche selon l’orientation du téléphone. Tenez-le redressé, écran face à vous.</li>
+                <li><strong>Ouvrir la vue AR.</strong> Autorisez la caméra si le navigateur le demande. La flèche 3D indique la direction sur la vidéo; elle n’est pas fixée sur un objet réel. « Fermer » coupe la caméra. Cette fonction demande une page HTTPS sur smartphone.</li>
+            </ol>
+            <p class="guide-note"><strong>Pour découvrir l’interface sur ordinateur :</strong> « Lancer la démonstration » utilise une position et un trajet fictifs. « Pause » suspend ou reprend le déplacement, « Rejouer » repart du début et le curseur règle le cap simulé. Cette simulation ne teste pas le GPS, la boussole ni la caméra réels.</p>
+            <p><strong>Diagnostic :</strong> consultez l’état des capteurs et des services. « Copier les logs » copie les événements sans adresse ni coordonnées; décochez la case pour arrêter la journalisation.</p>
+        </div>
+    </details>
+    <div class="navigation">
+        <section class="carte-panel" aria-label="Recherche et carte">
+            <form id="recherche" role="search">
+                <label for="adresse">Adresse ou lieu en France</label>
+                <div class="actions recherche">
+                    <input type="search" id="adresse" minlength="3" maxlength="160" required placeholder="Ex. Place Masséna, Nice">
+                    <button id="chercher">Rechercher</button>
+                </div>
+            </form>
+            <p id="statut-recherche" role="status"></p>
+            <ul id="resultats" aria-label="Résultats IGN" hidden></ul>
+            <p id="statut-carte" role="status"></p>
+            <div id="carte" role="region" aria-label="Carte de navigation"></div>
+            <p id="destination" role="status">Touchez la carte ou choisissez un résultat.</p>
+            <a class="correction" href="https://www.openstreetmap.org/fixthemap">Signaler une erreur dans OpenStreetMap</a>
+        </section>
+        <section class="guidage" aria-labelledby="titre-guidage">
+            <h2 id="titre-guidage">Guidage</h2>
+            <div class="actions">
+                <button id="demarrer">Démarrer le GPS</button>
+                <button id="arreter" disabled>Arrêter le GPS</button>
+                <button id="recentrer" disabled>Recentrer</button>
+            </div>
+            <p id="statut-gps" role="status">GPS inactif.</p>
+            <div class="actions">
+                <button class="primaire" id="calculer" disabled>Calculer l’itinéraire</button>
+                <button id="orientation">Activer la boussole</button>
+            </div>
+            <p id="statut-trajet" role="status">Choisissez une destination et démarrez le GPS.</p>
+            <p id="resume-trajet" class="resume-trajet" hidden></p>
+            <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
+            <p id="direction">Direction indisponible.</p>
+            <p id="indication">Le guidage s’actualise avec la position et le cap du téléphone.</p>
+            <p id="statut-orientation" role="status"></p>
+            <div class="actions">
+                <button id="ouvrir-ar">Ouvrir la vue AR</button>
+                <button id="demo">Lancer la démonstration</button>
+            </div>
+            <div id="commandes-demo" hidden>
+                <p>Cette simulation utilise un tracé fictif et aucun capteur.</p>
+                <div class="actions">
+                    <button id="pause-demo">Pause</button>
+                    <button id="rejouer">Rejouer</button>
+                </div>
+                <label for="cap-demo">Cap simulé (°)</label>
+                <input id="cap-demo" type="range" min="0" max="359" value="0">
+            </div>
+        </section>
+    </div>
+    <details id="diagnostic">
+        <summary>Diagnostic</summary>
+        <dl id="etat-diagnostic"></dl>
+        <label><input id="activer-logs" type="checkbox" checked> Journaliser les événements</label>
+        <button id="copier">Copier les logs</button>
+        <p id="copie" role="status"></p>
+        <pre id="journal"></pre>
+    </details>
+</main>
+<dialog id="vue-ar" aria-labelledby="titre-ar">
+    <video id="video" muted playsinline aria-hidden="true"></video>
+    <canvas id="canvas-ar" aria-hidden="true"></canvas>
+    <div class="ar-contenu">
+        <div class="ar-barre"><h2 id="titre-ar">Vue AR</h2><button id="fermer-ar" autofocus>Fermer</button></div>
+        <div id="ar-aide">
+            <span id="fleche-ar" class="fleche" aria-hidden="true" hidden></span>
+            <p id="etat-ar" role="status"></p>
+            <p id="indication-ar"></p>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

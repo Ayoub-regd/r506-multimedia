@@ -17,6 +17,12 @@ Le TD3 comprend un globe terrestre texturé, une position GPS et des marqueurs d
 
 Le TD4 reprend le script Babylon.js du professeur : caméra arrière, orientation, cinq modèles 3D, interaction robot/renard et récupération de la position GPS à partir du TD1. Voir [le README du TD4](TD4/README.md).
 
+## TD5 - AR Navigator
+
+Application de guidage piéton indicatif avec carte, itinéraire et flèche directionnelle en réalité augmentée. Le guide intégré explique les commandes et les permissions.
+
+[Voir le TD5](https://ayoub-regd.github.io/r506-multimedia/TD5/) · [README technique](TD5/README.md)
+
 ## Publication
 
 Le site est servi par GitHub Pages à partir de la branche `main`.
