@@ -102,8 +102,8 @@ export function preparerAR({ dialogue, video, canvas, journaliser, actualiser })
                 || courante.enArrierePlan || document.hidden) {
                 flux.getTracks().forEach(piste => piste.stop());
                 if (session === courante) {
-                    courante.flux = null;
-                    video.srcObject = null;
+                    if (courante.flux === flux) courante.flux = null;
+                    if (video.srcObject === flux) video.srcObject = null;
                     courante.reprendreCamera = true;
                 }
                 return;
@@ -113,7 +113,7 @@ export function preparerAR({ dialogue, video, canvas, journaliser, actualiser })
             journaliser("CAMERA", "info", "Caméra active.");
             for (const piste of flux.getVideoTracks()) {
                 piste.addEventListener("ended", () => {
-                    if (session !== courante) return;
+                    if (session !== courante || courante.flux !== flux || video.srcObject !== flux) return;
                     courante.flux = null;
                     video.pause();
                     video.srcObject = null;
@@ -240,7 +240,6 @@ export function preparerAR({ dialogue, video, canvas, journaliser, actualiser })
 
     function libererRendu(courante) {
         if (courante.redimensionner) window.removeEventListener("resize", courante.redimensionner);
-        if (courante.gererVisibilite) document.removeEventListener("visibilitychange", courante.gererVisibilite);
         courante.moteur?.stopRenderLoop(courante.boucle);
         courante.boucleActive = false;
         courante.scene?.dispose();
@@ -253,6 +252,10 @@ export function preparerAR({ dialogue, video, canvas, journaliser, actualiser })
         const courante = session;
         if (!courante) return;
         session = null;
+        if (courante.gererVisibilite) {
+            document.removeEventListener("visibilitychange", courante.gererVisibilite);
+            courante.gererVisibilite = null;
+        }
         courante.generationCamera = (courante.generationCamera ?? 0) + 1;
         courante.cameraPending = false;
         if (courante.camera !== "Autorisation caméra en attente…") derniereCamera = courante.camera;

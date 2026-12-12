@@ -1,5 +1,23 @@
 # Validation — AR Navigator TD5
 
+## Reprise finale — 12 décembre 2026
+
+Révision vérifiée : ea32744a1b79e45b4fb83de25266623586345eb7. main et origin/main pointent sur ce même SHA. Les TD1 à TD4 sont inchangés.
+
+- Unitaires et fuzz : node --test TD5/tests/navigation.test.mjs TD5/tests/annonces.test.mjs TD5/tests/fuzz.test.mjs — 16/16 réussis, fuzz déterministe de 10 000 cas; code 0, stderr vide.
+- Mutations : node TD5/tests/mutation-runner.mjs — 10/10 défauts injectés détectés par assertion; classificateur assertion/exception/erreur de lancement passé; code 0.
+- Playwright standard et avancé : Chromium 158.0.8127.108, code 0 pour les deux. Les boutons sont actionnés par clic/tap du navigateur automatisé. GPS, capteurs, permissions, microphone et caméra sont simulés. Sélections successives, parcours, erreurs réseau, diagnostics/copie, annonces, AR et ressources sont couverts.
+- 3D et transitions : Babylon.js 8.32.0 a chargé le GLB de 1 593 236 octets. Les 50 cycles et les régressions ciblées monuments/transitions ont passé, code 0. Mesures headless, sans valeur prédictive sur les FPS ou la mémoire GPU d’un téléphone.
+- Compatibilité : Chromium 158.0.8127.108, Firefox 162.0 et WebKit Playwright 27.2 passent. WebKit simulé n’est pas Safari sur iPhone.
+- Pages : la recette Playwright sur https://ayoub-regd.github.io/r506-multimedia/TD5/ passe. Dix ressources en ligne ont répondu HTTP 200 et correspondaient octet pour octet aux fichiers locaux de la révision contrôlée.
+- Services réels, faible volume : une recherche IGN Tour Eiffel Paris a répondu HTTP 200 avec trois entités. Une requête routed-foot a répondu HTTP 200, code Ok, 393,1 m, 382,9 s et sept étapes. Une requête par service; aucune donnée personnelle ni charge répétée.
+- npm.cmd --prefix TD5/tests audit --audit-level=moderate : zéro vulnérabilité connue au niveau demandé, code 0.
+- Le contrôle node --check de 16 fichiers JS/MJS avait terminé à 0, mais son ancienne sortie ne contient que le code de retour; il n’est pas présenté comme une preuve stdout complète.
+
+Le premier script de comparaison Pages a omis le préfixe local TD5/ : il a comparé le mauvais index.html et généré des ENOENT. C’était une erreur du banc. Le script corrigé lit TD5/<fichier>; les dix réponses HTTP et SHA-256 correspondent. Les deux sorties sont conservées sous logs/raw/confidence-pages-hashes.* et confidence-pages-hashes-fixed.*.
+
+Limite : aucun appareil physique n’a été testé. Permissions Android/iOS, caméra arrière, boussole en paysage, audio réellement prononcé, réseau mobile et performances/échauffement doivent encore être vérifiés. Le modèle de monument est stylisé et sans ancrage spatial.
+
 Date de cette validation : 11 décembre 2026 (Europe/Paris). Base de travail : `823a552ae9392f78bb964a43bcdf69d0ddf0213c` (`main`). Les résultats bruts sont conservés localement sous `logs/raw/`; ces logs sont ignorés par Git et exclus de l’archive de partage. Des extraits expurgés de la recette finale et de la matrice sont ajoutés dans `docs/preuves/`.
 
 ## Approfondissement local — recette finale
@@ -111,3 +129,15 @@ Commande consolidée exécutée une seule fois : `npm.cmd --prefix TD5/tests tes
 Le stdout de cette exécution indique à tort `MUTATION_SCORE=0/10` malgré les dix lignes `détectée=OUI`. La cause est une coquille d’identifiant dans l’agrégat du score, pas un échec de détection. Correction du champ et ajout d’une assertion qui fait échouer le runner si le score n’est pas 10/10. Vérification ciblée du runner corrigé : probes assertion/TypeError/erreur de démarrage correctement classés, 10/10 mutants détectés, code 0. La recette complète n’a pas été relancée; cette séparation entre un seul lancement consolidé et la confirmation du correctif est consignée dans `docs/COMMANDES.md`.
 
 L’application et les réponses IGN/OSRM/GPS/appareils de la recette sont simulées, sauf téléchargement réel des bibliothèques Babylon depuis jsDelivr et du GLB depuis le serveur local. Les mesures de rendu Chromium headless ne constituent pas une mesure de smartphone ni de mémoire GPU.
+
+## Validation ciblée de la caméra — 12 décembre 2026
+
+L’audit indépendant du commit `ea32744a1b79e45b4fb83de25266623586345eb7` a reproduit deux défauts dans `ar.js` avec Node.js `v24.16.0` : le fallback Babylon 2D supprimait le listener de visibilité nécessaire à l’arrêt caméra; la résolution tardive de `video.play()` pouvait vider les références du flux plus récent.
+
+Correction limitée au cycle de vie des ressources : listener de visibilité retiré lors de la fermeture de session caméra plutôt que lors de la libération du moteur; détachement/référence du flux conditionnés par l’identité du flux possédé; callback `ended` vérifié contre le flux courant. Les deux cas ont des tests permanents dans `tests/camera.test.mjs`.
+
+- Régressions isolées : **2/2**, code 0.
+- Script indépendant original, inchangé : **`DEFECTS=0`, `EXIT_CODE=0`**, stderr vide.
+- Unique recette consolidée après correction : **18/18 tests**, mutations **10/10**, suites navigateur/monument/transitions terminées, aucun `pageerror`, stderr vide, code 0.
+
+Les sorties avant/après, commandes, stderr et codes sont sous `logs/raw/camera-*`; la preuve expurgée est dans `docs/preuves/TD5-20261212-CAMERA-REGRESSION.txt` et le script indépendant dans l’archive Drive 13. Les pistes sont simulées : arrêt réel d’une caméra physique et comportement d’onglet en arrière-plan restent à vérifier sur appareil.

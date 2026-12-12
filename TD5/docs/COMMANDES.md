@@ -1,5 +1,34 @@
 # Commandes et preuves de validation
 
+## Reprise finale — 12 décembre 2026
+
+Révision : ea32744a1b79e45b4fb83de25266623586345eb7. git status indiquait main alignée sur origin/main; aucun code applicatif n’a changé.
+
+| Commande exacte | Entrée et stdout observés | stderr / code |
+|---|---|---|
+| node --test TD5/tests/navigation.test.mjs TD5/tests/annonces.test.mjs TD5/tests/fuzz.test.mjs | Géométrie, caps, GPS, annonces; fuzz déterministe 0x5eed5eed sur 10 000 cas. 16 tests réussis, 0 échec. confidence-unit-fuzz.stdout.txt. | Vide; 0, confidence-unit-fuzz.stderr.txt et .exit.txt. |
+| node TD5/tests/mutation-runner.mjs | 10 mutants classés echec-assertion; MUTATION_CLASSIFIER=PASS; MUTATION_SCORE=10/10. confidence-mutations.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs | Clics/taps, guide, carte, destination, GPS, routage simulé, progression/retour, erreurs, diagnostic/copie, simulation, cap, AR, voix, replis WebGL. Aucun pageerror. confidence-playwright-standard.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs --avance | 500 mesures, dates inversées, requêtes retardées, AR répété, changement d’orientation, perte/restauration WebGL, initialisation/fermeture caméra et ressources. confidence-playwright-avance.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs --monument | Babylon.js 8.32.0 et GLB; 50 cycles et observations headless. confidence-monument.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs --monument-cible | Résultats GLB retardés et monument absent; un seul modèle/boucle courant. confidence-monument-cible.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs --transitions-ciblees | Navigation entre pages, GPS/pistes/moteurs libérés. confidence-transitions.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs --matrice | Chromium 158.0.8127.108, Firefox 162.0, WebKit Playwright 27.2; replis attendus. confidence-matrice.stdout.txt. | Vide; 0. |
+| node TD5/tests/lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' | Page GitHub Pages chargée; tests interactifs avec APIs et appareils simulés. confidence-pages-functional.stdout.txt. | Vide; 0. |
+| node TD5/logs/raw/probe-services.mjs | Une requête IGN Tour Eiffel Paris : HTTP 200, 3 entités. Une requête routed-foot : HTTP 200, Ok, 393,1 m, 382,9 s, 7 étapes. confidence-services.stdout.txt. | Vide; 0. |
+| npm.cmd --prefix TD5/tests audit --audit-level=moderate | found 0 vulnerabilities. confidence-npm-audit.stdout.txt. | Vide; 0. |
+| node TD5/logs/raw/verify-pages-hashes-fixed.mjs | Dix ressources Pages répondent HTTP 200; longueurs et SHA-256 identiques aux fichiers locaux. confidence-pages-hashes-fixed.stdout.txt. | Vide; 0. |
+
+Pour chaque commande, les fichiers confidence-*.stderr.txt et confidence-*.exit.txt conservent stderr et code lorsqu’ils sont présents. Les commandes et entrées des probes auxiliaires sont dans les fichiers confidence-*.command.txt; l’URL Drive signée a été volontairement exclue des journaux.
+
+### Erreurs du banc et corrections
+
+- node TD5/logs/raw/verify-pages-hashes.mjs a terminé à 1 parce que son script omettait TD5/ dans les chemins locaux : index.html comparé à tort et ENOENT pour les autres ressources. La version verify-pages-hashes-fixed.mjs corrige la racine; dix fichiers passent.
+- powershell.exe -NoProfile -File TD5logsawestore-archive10-captures.ps1 s’est arrêté avant extraction, car GetEntry recevait un nom ZIP avec des séparateurs différents. restore-archive10-captures-fixed.ps1 normalise les chemins, vérifie le ZIP connu et les 43 entrées du manifeste, puis restaure les quatre captures; code 0.
+- L’ancien scan node --check couvre 16 fichiers et son code vaut 0, mais la commande complète et stdout/stderr n’ont pas été conservés. Ce manque de trace est déclaré, sans reconstruire un résultat.
+
+L’archive 10 antérieure a été téléchargée depuis le Drive et vérifiée contre son SHA-256 précédemment enregistré. La version finale remplace le même élément Drive plutôt que d’en créer un doublon. Le ZIP exclut logs/raw, node_modules, secrets détectables et fichiers temporaires. Le reçu de remplacement et le SHA-256 final restent dans les journaux locaux exclus de Git.
+
 Les commandes ci-dessous distinguent la reproduction exacte enregistrée des instructions pratiques. Pour une opération dont les métadonnées ne contiennent qu’un libellé, celui-ci est présenté comme tel et non comme ligne shell reconstituée. Les sorties brutes restent localement dans `../logs/raw/`, ignorées par Git. Des extraits expurgés sont dans `preuves/`.
 
 ## Recette complète précédente (état antérieur)
@@ -207,3 +236,15 @@ Cette exécution a imprimé à tort `MUTATION_SCORE=0/10` alors que les dix clas
 | `node TD5/tests/mutation-runner.mjs` | `MUTATION_CLASSIFIER=PASS assertionExit=1 runtimeExit=1`; dix lignes mutées toutes `classification=echec-assertion détectée=OUI`; `MUTATION_SCORE=10/10`. Le probe `TypeError` est classé `erreur-execution`, le probe d’assertion `echec-assertion`; un échec `spawn` est aussi classé comme erreur d’exécution. | Vide; 0 (`final-mutations-corrected.*`). |
 
 La sortie de la recette consolidée est conservée sans altération; son code de sortie est 0 et son stderr est vide. Le runner corrigé a ensuite été validé isolément, sans relancer les navigateurs ni le parcours complet. Les mesures de rendu sont headless, ne représentent pas un FPS mobile et n’incluent pas la mémoire GPU.
+
+## Correctifs ciblés caméra — 12 décembre 2026
+
+| Commande exacte | Entrée et stdout observés | stderr / code |
+|---|---|---|
+| `node --version` | `v24.16.0`. | Vide; 0 (`camera-audit-node-version.*`). |
+| `& node $script 'TD5/ar.js'` avant correction | `$script` désigne le fichier `audit-camera-td5.mjs` extrait du ZIP utilisateur; SHA-256 `37a507da12d2493dd857b67837c6fa1d4685838853b639dd091aced92e126345`. Sortie: `FALLBACK ... trackStopped=false, videoAttached=true`; `AFTER_LATE_PLAY ... newAttached=false, sessionFlux=false`; `AFTER_CLOSE ... newStopped=false`; `DEFECTS=2`. | Vide; 1 (`camera-audit-original.*`). |
+| `node --test TD5/tests/camera.test.mjs` | 2 tests de régression réussis : fallback 2D + visibilité, puis lecture vidéo tardive + propriété du nouveau flux. | Vide; 0 (`camera-regression-targeted.*`). |
+| `& node $script 'TD5/ar.js'` après correction | Script indépendant inchangé : piste arrêtée et vidéo détachée après masquage; nouveau flux toujours attaché après lecture ancienne; nouvelle piste arrêtée à la fermeture; `DEFECTS=0`. | Vide; 0 (`camera-audit-fixed.*`). |
+| `npm.cmd --prefix TD5/tests test` | Recette consolidée lancée une seule fois après correction : `tests 18`, `pass 18`, `fail 0`; `MUTATION_SCORE=10/10`; Playwright Chromium standard/avancé, monument, transitions; `PAGE_ERRORS=[]`. | Vide; 0 (`camera-consolidated.*`). |
+
+Le fichier fourni `audit-camera-resultats.txt` est conservé comme copie binaire d’origine. Les sorties de reproduction générées ici sont les preuves lisibles avant/après; le rapport fourni par l’utilisateur utilise un encodage mixte et ne remplace donc pas ces sorties brutes. L’extrait expurgé à publier se trouve dans `docs/preuves/TD5-20261212-CAMERA-REGRESSION.txt`; les journaux bruts complets restent uniquement dans `logs/raw/` local.

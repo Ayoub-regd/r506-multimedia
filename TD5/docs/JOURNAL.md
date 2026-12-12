@@ -1,5 +1,22 @@
 # Journal de développement et de validation
 
+## Reprise finale de validation — 12 décembre 2026
+
+Objectif : reprendre les contrôles commencés avant l’interruption de quota, sans rejouer les suites réussies, sans fonctionnalité ni commit. Révision observée : ea32744a1b79e45b4fb83de25266623586345eb7; main = origin/main. Les journaux complets de cette reprise sont sous ../logs/raw/confidence-*; le registre des commandes est dans COMMANDES.md.
+
+Unitaires/fuzz (16/16), mutations (10/10), Playwright standard/avancé, test 3D réel, régression monument, transitions et matrice Chromium/Firefox/WebKit : tous code 0, stderr vide. Le parcours du site Pages est également code 0. Les clics/taps sont automatisés; les appareils et leurs permissions sont simulés. Voir VALIDATION.md pour les limites.
+
+IGN et routed-foot ont reçu une requête chacun : HTTP 200 dans les deux cas; IGN donne trois entités, routed-foot renvoie Ok, 393,1 m, 382,9 s et sept étapes. Dix ressources GitHub Pages ont répondu HTTP 200 et correspondent aux octets locaux par SHA-256.
+
+Deux erreurs auxiliaires ont été reproduites puis corrigées :
+
+1. Le premier vérificateur de hash cherchait les fichiers à la racine du dépôt. index.html ne correspondait pas et les autres lectures retournaient ENOENT. Le correctif ajoute le répertoire TD5; les dix comparaisons passent. Aucun défaut applicatif.
+2. Le premier extracteur de captures ne normalisait pas les séparateurs Windows des noms ZIP et s’arrêtait avant extraction sur Entrée absente. Le correctif compare les noms après normalisation, vérifie les 43 entrées contre le manifeste SHA-256 et restaure quatre captures déjà archivées. Aucun parcours visuel n’a été rejoué.
+
+Le ZIP existant téléchargé depuis Drive conserve le SHA-256 précédemment enregistré : 45A47FD6C59B50C318BAA3D94CD48B470B0AE1675FD826F703DFBB07CFC54086. Sa somme et les 43 entrées du manifeste ont été revérifiées avant extraction. La reconstruction et le remplacement en place de l’archive 10 sont consignés dans COMMANDES.md. Les traces brutes restent locales et ignorées par Git.
+
+Pas d’essai physique de GPS, caméra, orientation ou audio. Aucun commit/push pendant cette reprise.
+
 Date des opérations : 11 décembre 2026 (Europe/Paris). Base Git au départ de la présente série : `823a552ae9392f78bb964a43bcdf69d0ddf0213c` sur `main`. Les sorties brutes sont conservées dans `../logs/raw/`, ignoré par Git et exclu de l’archive Drive. L’état de publication de la série est indiqué dans la dernière section, après les preuves correspondantes.
 
 ## Reproductions et corrections
@@ -117,3 +134,24 @@ Le runner réutilisable `tests/mutation-runner.mjs` copie uniquement `navigation
 `npm.cmd --prefix TD5/tests test` a été exécuté une fois. Le stdout confirme 16/16 tests unitaires/fuzz, les dix assertions mutées, les suites Playwright standard/avancée, GLB/Babylon réel, régression 3D ciblée et transitions; stderr vide et code 0. Le résumé affichait par erreur `0/10` à cause d’une faute d’identifiant dans le calcul agrégé. Les dix lignes individuelles étaient `echec-assertion`; correction du champ et ajout d’une assertion qui interdit désormais un score inférieur à 10/10. Puis seule la commande `node TD5/tests/mutation-runner.mjs` a été exécutée à nouveau : probes assertion/TypeError/spawn corrects, 10/10 détectées, code 0. Le parcours consolidé complet n’a pas été rejoué.
 
 Les détails, entrées et extraits stdout/stderr/code sont dans `COMMANDES.md`; sorties intégrales sont conservées sous `../logs/raw/final-consolidee.*` et `final-mutations-corrected.*`. La recette a seulement des API et périphériques simulés; la dépendance Babylon/CDN et le GLB local constituent le test 3D. La publication autorisée et sa comparaison SHA-256 sont archivées après vérification, sans confondre résultat simulé et résultat d’appareil réel.
+
+## Correctifs ciblés caméra — 12 décembre 2026
+
+Base au départ : `ea32744a1b79e45b4fb83de25266623586345eb7`; Node.js `v24.16.0`. L’audit indépendant fourni (`audit-camera-td5.mjs`, SHA-256 `37a507da12d2493dd857b67837c6fa1d4685838853b639dd091aced92e126345`) a été extrait sans modification dans un dossier temporaire. Son exécution avant correctif sur `TD5/ar.js` termine code 1, stderr vide, `DEFECTS=2`.
+
+Reproductions avant correctif :
+
+- Après échec de Babylon.js puis masquage de page : `hidden=true`, `trackStopped=false`, `videoAttached=true`. `libererRendu()` retirait aussi `visibilitychange`, événement appartenant à la session caméra; le fallback 2D laissait donc caméra et vidéo actives en arrière-plan.
+- Après résolution tardive du premier `video.play()` : le flux 2 était attaché et actif avant la résolution, puis `newAttached=false`, `sessionFlux=false`; la fermeture laissait `newStopped=false`. Les deux appels partagent le même objet session, donc `session === courante` seul ne prouvait pas que l’ancien flux possédait encore `courante.flux` ou `video.srcObject`.
+
+Correctif minimal dans `ar.js` : `libererRendu()` ne gère plus l’écouteur de visibilité. `fermer()` retire cet écouteur au niveau de la session caméra. Après une lecture vidéo obsolète, le code arrête son flux local mais ne vide les références que si `courante.flux === flux` ou `video.srcObject === flux`. Le gestionnaire `ended` vérifie également l’identité du flux avant de modifier la session. Ainsi, ni un rendu 3D indisponible ni une ancienne opération caméra ne libère les ressources possédées par la session courante.
+
+Deux régressions permanentes sont ajoutées dans `tests/camera.test.mjs` : fallback 2D suivi d’un masquage de page; promesse `video.play()` différée résolue après remplacement du flux. Le fichier est inclus dans la recette consolidée et `test:avance`.
+
+Résultats après correctif, dans l’ordre :
+
+1. `node --test TD5/tests/camera.test.mjs` : 2/2 réussis, stderr vide, code 0 (`camera-regression-targeted.*`).
+2. Script indépendant original, inchangé : fallback masqué donne `trackStopped=true`, `videoAttached=false`; après `video.play()` tardif le flux courant reste attaché et actif; après fermeture `newStopped=true`; `DEFECTS=0`, stderr vide, code 0 (`camera-audit-fixed.*`).
+3. Unique recette consolidée après correction, `npm.cmd --prefix TD5/tests test` : 18/18 tests Node réussis, mutations 10/10, parcours Playwright standard/avancé, tests monument et transitions passés, aucun `pageerror`; stderr vide, code 0 (`camera-consolidated.*`).
+
+Les tests caméra utilisent des pistes et promesses simulées; ils ne constituent pas une vérification d’appareil. La preuve avant/après publiable est `docs/preuves/TD5-20261212-CAMERA-REGRESSION.txt`. Aucun commit/push n’a été réalisé à la fin de cette campagne de test. TD1 à TD4 sont inchangés. Les commandes, sorties, stderr et codes complets sont enregistrés sous `../logs/raw/` (ignoré par Git); des copies expurgées et le script d’audit original sont conservés dans l’archive 13.

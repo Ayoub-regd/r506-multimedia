@@ -1,0 +1,42 @@
+TD5 — preuve expurgée des régressions caméra
+Date : 12 décembre 2026
+Commit de départ : ea32744a1b79e45b4fb83de25266623586345eb7
+Environnement : Node.js v24.16.0
+Entrée : script indépendant audit-camera-td5.mjs, extrait sans modification; SHA-256 37a507da12d2493dd857b67837c6fa1d4685838853b639dd091aced92e126345; cible TD5/ar.js.
+Le chemin temporaire du script est masqué dans cette preuve. La commande effective est consignée localement dans logs/raw/camera-audit-*.command.txt.
+
+AVANT CORRECTION
+Commande : & node $script 'TD5/ar.js'
+stdout (extrait intégral de la sortie du script) :
+FALLBACK {"rendu":"3D indisponible. Guidage 2D affiché.","hidden":true,"trackStopped":false,"videoAttached":true}
+BEFORE_LATE_PLAY {"streams":2,"newAttached":true,"newStopped":false}
+AFTER_LATE_PLAY {"newAttached":false,"sessionFlux":false,"newStopped":false}
+AFTER_CLOSE {"newStopped":false}
+DEFECTS=2
+stderr : vide (0 octet)
+Code de sortie : 1
+
+APRÈS CORRECTION — SCRIPT INDÉPENDANT ORIGINAL INCHANGÉ
+Commande : & node $script 'TD5/ar.js'
+stdout (extrait intégral de la sortie du script) :
+FALLBACK {"rendu":"3D indisponible. Guidage 2D affiché.","hidden":true,"trackStopped":true,"videoAttached":false}
+BEFORE_LATE_PLAY {"streams":2,"newAttached":true,"newStopped":false}
+AFTER_LATE_PLAY {"newAttached":true,"sessionFlux":true,"newStopped":false}
+AFTER_CLOSE {"newStopped":true}
+DEFECTS=0
+stderr : vide (0 octet)
+Code de sortie : 0
+
+RÉGRESSIONS PERMANENTES
+Commande : node --test TD5/tests/camera.test.mjs
+stdout : tests 2; pass 2; fail 0.
+stderr : vide (0 octet)
+Code de sortie : 0
+
+RECETTE CONSOLIDÉE — UNE EXÉCUTION APRÈS CORRECTION
+Commande : npm.cmd --prefix TD5/tests test
+stdout (extrait fidèle) : tests 18; pass 18; fail 0; MUTATION_SCORE=10/10; PAGE_ERRORS=[]. Les parcours Playwright standard/avancé, monument et transitions terminent sans erreur.
+stderr : vide (0 octet)
+Code de sortie : 0
+
+Les sorties complètes, stderr, codes et commandes sont dans logs/raw/camera-*.txt en local; ce dossier est ignoré par Git et n’est pas publié. Les mesures caméra sont simulées, pas un essai sur smartphone.
