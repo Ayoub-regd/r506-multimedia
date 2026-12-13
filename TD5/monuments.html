@@ -10,7 +10,7 @@
 <body>
 <main>
     <header>
-        <div><h1>Monuments en 3D</h1><p>Prototype pédagogique · catalogue pilote</p></div>
+        <div><h1>Monuments en 3D</h1><p>Expérimental · prototype pédagogique limité à la Tour Eiffel</p></div>
         <a href="./index.html">Retour à la navigation</a>
     </header>
     <section class="recherche" aria-labelledby="titre-recherche">
@@ -25,8 +25,23 @@
         <p id="statut" role="status" aria-live="polite">Le catalogue contient actuellement la Tour Eiffel.</p>
         <ul id="resultats" aria-label="Monuments trouvés" hidden></ul>
     </section>
+    <section class="carte-monument" aria-labelledby="titre-carte-monument">
+        <h2 id="titre-carte-monument">Localisation du monument</h2>
+        <p>Le repère provient du géocodage IGN. Il situe le monument sur la carte; le modèle 3D ci-dessous reste illustratif et n’est pas géoréférencé.</p>
+        <label for="vue-monument">Fond de carte</label>
+        <select id="vue-monument">
+            <option value="plan">Plan</option>
+            <option value="satellite">Satellite IGN</option>
+            <option value="hybride">Hybride IGN + noms</option>
+            <option value="3d">Plan 3D incliné</option>
+        </select>
+        <p id="statut-carte-monument" role="status" aria-live="polite">Chargement de la carte…</p>
+        <div id="carte-monument" role="region" aria-label="Carte de la Tour Eiffel"></div>
+        <a id="itineraire-monument" class="lien-itineraire" href="./index.html">Préparer un itinéraire vers la Tour Eiffel</a>
+    </section>
     <section class="modele" aria-labelledby="titre-modele">
         <h2 id="titre-modele">Aperçu interactif</h2>
+        <p><strong>État : Expérimental.</strong> Le prototype vérifié ne contient qu’un modèle stylisé de la Tour Eiffel.</p>
         <p class="limite">Modèle stylisé sous licence CC0, présenté à titre illustratif. Il n’est pas placé à ses coordonnées réelles et n’est pas une reproduction géographique exacte.</p>
         <div class="scene">
             <canvas id="monument-3d" aria-label="Modèle 3D interactif de la Tour Eiffel" tabindex="0"></canvas>

@@ -155,3 +155,191 @@ Résultats après correctif, dans l’ordre :
 3. Unique recette consolidée après correction, `npm.cmd --prefix TD5/tests test` : 18/18 tests Node réussis, mutations 10/10, parcours Playwright standard/avancé, tests monument et transitions passés, aucun `pageerror`; stderr vide, code 0 (`camera-consolidated.*`).
 
 Les tests caméra utilisent des pistes et promesses simulées; ils ne constituent pas une vérification d’appareil. La preuve avant/après publiable est `docs/preuves/TD5-20261212-CAMERA-REGRESSION.txt`. Aucun commit/push n’a été réalisé à la fin de cette campagne de test. TD1 à TD4 sont inchangés. Les commandes, sorties, stderr et codes complets sont enregistrés sous `../logs/raw/` (ignoré par Git); des copies expurgées et le script d’audit original sont conservés dans l’archive 13.
+
+## Reprise autonome de stabilisation — 13 décembre 2026
+
+Référence vérifiée : branche `main`, `HEAD=origin/main=2f941b82cddb6c93522bdffc19e9ff8ea1057f1e`, arbre suivi propre avant le prototype. Deux stashes préexistants ont été lus sans modification; aucun stash n’a été appliqué ni supprimé. Seul `TD5/tests/cartographie-p0-reel.mjs` a été créé à cette étape; TD1 à TD4 n’ont pas été modifiés.
+
+La mission et l’annexe F du document Drive 14 ont été relues. La checklist Drive 15 (T01–T23) est appliquée comme grille de preuve. Décision provisoire P0 : tester une unique carte MapLibre et ne retenir ce moteur principal qu’après vérification navigateur des quatre styles; Leaflet reste le repli sans WebGL2. Le besoin visuel ajouté le 13 décembre est aussi retenu : conserver le tracé complet au zoom rapproché et après insertion d’un arrêt intermédiaire.
+
+### P0 — prototypes et observations réelles
+
+- `node TD5/tests/cartographie-p0-reel.mjs` — Node.js `v24.16.0`, Chromium/Chrome `158.0.8127.108`; code 0, stderr vide. Sorties exactes dans `../logs/raw/maplibre-p0.stdout.txt`, `maplibre-p0.stderr.txt`, `maplibre-p0.exit.txt`.
+- Le prototype réel a rendu les quatre vues dans une instance MapLibre GL JS `6.22.0` : plan, orthophoto IGN, hybride avec labels et plan incliné à 55°/rotation 25° avec extrusion. Chacune a conservé le même centre, le trajet de test et le marqueur. 24 réponses de tuiles IGN observées, toutes HTTP 200; aucune erreur console/navigation. En vue 3D, `building-3d` était visible et 469 bâtiments étaient interrogés dans le viewport. Les quatre captures de prototype sont sous `../logs/raw/p0-nice-*.png`.
+- Le style réel OpenFreeMap Liberty a répondu HTTP 200; 111 couches, sources `openmaptiles` et `ne2_shaded`, couche `building-3d`. `GetCapabilities` Géoplateforme IGN : HTTP 200, 3 108 018 octets; `ORTHOIMAGERY.ORTHOPHOTOS`, format `image/jpeg`, matrice `PM_0_19`. Une tuile réelle à Nice a répondu HTTP 200, image/jpeg, 17 163 octets, en-tête CORS `*`; l’image enregistrée localement a été inspectée comme photographie aérienne, non comme vignette d’erreur.
+- Une requête de route réelle FOSSGIS `routed-foot` à Nice a retourné HTTP 200, `code=Ok`, 1 162,8 m, 932,1 s, 60 sommets et huit étapes observées en mode `walking`. La géométrie complète n’est pas encore intégrée à la simulation à ce point de reprise.
+- Les premières tentatives du banc P0 ont échoué sur des erreurs du banc : appel d’une fonction `supported()` absente de l’API ESM testée, puis attente `idle` non bornée alors que les changements de couches se rendaient. Aucun défaut de l’application n’en a été déduit. Le banc utilise désormais le constructeur réel pour détecter l’échec WebGL, une attente bornée et vérifie l’état des couches, les tuiles et les erreurs. Exécution de confirmation ci-dessus : code 0.
+
+### État de reprise
+
+Le choix MapLibre principal est soutenu pour les quatre fonds à Nice sur ordinateur; les vues Paris/mobile, le tracé OSRM réel à fort zoom, les arrêts multiples, le repli Leaflet, la planification sans GPS, la simulation et la page monument restent à faire et à tester. Les résultats P0 ne démontrent ni le routage affiché, ni la performance d’un téléphone. Aucune publication Git n’a été faite. Prochaine étape : adapter un propriétaire d’état cartographique unique aux deux moteurs, en préservant les formes de départ, d’étape, de destination et de trajet pendant les changements de fond.
+
+## Stabilisation finale — tracé multi-étapes, tests et archive 14 — 13 décembre 2026
+
+La demande ajoutée porte sur la visibilité du trajet entre UNPI 06, Jardin Albert 1er et l’étape suivante, y compris au zoom. Cette exigence est vérifiée avec trois points, un trait à halo, des marges mobiles asymétriques et quatre styles cartographiques. Les captures `docs/preuves/TD5-20261213-NICE-*` montrent la géométrie complète dans le cadre avant et après zoom. La démonstration utilise 115 sommets tirés d’une fixture de route piétonne publique; les services OSRM/IGN ne sont pas sollicités par les scénarios Playwright.
+
+### Défauts et corrections constatés
+
+- Un défaut applicatif confirmé empêchait la progression de la démonstration : le champ `segments` avait été remplacé par les instructions OSRM textuelles, alors que le calcul GPS attend des paires de points géographiques. Les consignes sont séparées sous `instructions`; `segments` garde la géométrie. Le test unitaire et la simulation finale couvrent le cas.
+- Le guide ouvert au premier chargement ne nommait pas explicitement « Démarrer le GPS » et « Recentrer ». Ces explications sont ajoutées, avec la distinction entre position GPS comme départ et simple recentrage.
+- Plusieurs échecs de recette venaient d’assertions devenues périmées : sélecteur d’anciennes icônes Leaflet (`.leaflet-marker-icon` au lieu des formes vectorielles `circleMarker`), anciens libellés, curseur manuel caché tant que le mode manuel n’était pas choisi, délai d’arrivée prévu pour un ancien trajet plus court, et attente d’un panneau vide alors que l’application restaure le trajet antérieur. Ces tests ont été corrigés pour vérifier les comportements présents. La simulation d’arrivée est accélérée uniquement par un hook `?test=1` qui fournit deux horodatages synthétiques cohérents; l’interface réelle n’expose pas ce contrôle.
+- Le test d’annulation de réponse obsolète supposait qu’une seule seconde d’attente suffisait, alors qu’un recalcul automatique d’étape se déclenchait au même instant. Il attend désormais la requête/réponse de recalcul puis respecte le délai avant de tester le scénario suivant. Le parcours confirme que la route finale contient la dernière destination sélectionnée.
+
+Les erreurs reproduites, sorties, stderr et codes sont conservés sans altération sous `logs/raw/` : `finale-stabilisation14.*`, `finale-stabilisation14-corrige.*`, `parcours-marqueur-diagnostic.*`, `parcours-marqueur-corrige*`, `parcours-obsolete-reponse-corrige*`, `parcours-final-cible*` et `recette-finale-archive14.*`. Les essais qui ont échoué sont documentés et ne sont pas présentés comme des validations réussies.
+
+### Recette après corrections
+
+Commande finale unique : `npm.cmd --prefix TD5/tests test`, code 0, stderr vide. Elle exécute 23/23 tests Node (unitaires, fuzz de 10 000 entrées, GPS, géométrie/route), 10/10 mutations, les parcours Chromium standard et avancé, le trajet à trois points et ses quatre vues/zoom, le modèle et la carte du monument, les courses différées et les transitions caméra/navigation. `PAGE_ERRORS=[]` dans le test monumental ciblé. Sorties exactes : `logs/raw/recette-finale-archive14.stdout.txt`, `recette-finale-archive14.stderr.txt`, `recette-finale-archive14.exit.txt`.
+
+Le contrôle P0 réel de Paris avec MapLibre 6.22.0 a gardé le trait et le point final dans les quatre styles, chargé 23 réponses de tuiles IGN HTTP 200 et n’a signalé aucune erreur de navigateur. Réserve observée : à Paris, MapLibre rapportait `styleLoaded=false`, `tilesLoaded=false` et `imageryLoaded=false` pendant les vues satellite/hybride, malgré ces réponses 200; les captures montrent une tuile blanche. La cause n’est pas établie. La vue P0 Nice précédente avait les quatre états chargés (`styleLoaded=true`, `tilesLoaded=true`, `imageryLoaded=true`) et 24 tuiles IGN HTTP 200. Résultats Paris complets sous `logs/raw/maplibre-p0-paris-observe.*`; les captures avec cette réserve sont dans `docs/preuves/TD5-20261213-PARIS-P0-*`.
+
+État vérifié : branche `main`, `HEAD=origin/main=2f941b82cddb6c93522bdffc19e9ff8ea1057f1e`; les changements locaux restent dans TD5, sans commit ni push. Le contrôle final confirme l’absence de modifications TD1–TD4, le diff propre, l’absence de secrets/chemins personnels dans le contenu archivé et le remplacement Drive vérifié par taille et SHA-256. Les appareils physiques restent nécessaires pour valider GPS, boussole, caméra arrière, reconnaissance et synthèse vocales, ainsi que rendu et tuiles sur téléphone.
+
+Construction locale de l’archive 14 : `pwsh.exe -NoProfile -File TD5\logs\raw\build-archive14.ps1`. Le script prend les fichiers TD5 du worktree, la différence suivie depuis le commit de référence et les nouveaux fichiers TD5; il exclut `logs/raw`, dépendances, caches, environnements, journaux et archives imbriquées. L’extraction neuve a vérifié 62 empreintes, 63 fichiers extraits et zéro exclusion trouvée; `EXTRACTION_HASH_CHECK=PASS`, stderr vide, code 0. Une vérification du chemin relatif dans l’extraction a corrigé un faux positif potentiel avant ce passage. Commande et sorties conservées sous `logs/raw/archive14-final-build.*`.
+
+Le ZIP initial a été accepté par Drive avec `success=true`; l’ID retourné est `14z_zHqdT9E8hzFvUWzLt8v5KBZJfO-r8`, sa taille était de 7 245 072 octets et son SHA-256 distant correspondait au fichier local. La liste du dossier cible l’a retrouvée. Le journal de commande ajoute ce reçu; le paquet est ensuite reconstruit et remplacé en place avec le même ID. La lecture finale des métadonnées et la liste du dossier confirment l’archive actualisée, son empreinte et sa taille. Le SHA-256 final est communiqué hors du ZIP pour éviter l’auto-référence. Le reçu structuré final est sous `logs/raw/drive-archive14-final.json`; les sorties brutes restent exclues de l’archive.
+
+## Réduction du périmètre et vérification de clôture — 13 décembre 2026
+
+**Objectif.** Stabiliser le livrable sans élargir le projet : conserver le calcul piéton et la géométrie visible, simplifier la présentation et qualifier les options fragiles.
+
+**Hypothèse et décision.** La recette intégrale précédente avait déjà réussi; la répéter n’apporterait pas de preuve utile après les seuls changements de périmètre. Une recette Playwright courte devait contrôler que la démo ne se charge pas en mode normal, que recherche, géométrie, distance/durée et GPS restent utilisables, et que les ressources AR sont libérées. Les requêtes externes sont interceptées.
+
+**Modifications.** Les consignes détaillées sont retirées de l’affichage du trajet. L’état expérimental des capteurs, AR, voix et fonds alternatifs est visible. La démo avancée est désactivée dans l’interface standard et son module est chargé uniquement à la demande du contexte de test. T14 et T19 sont `NON APPLICABLE` selon le périmètre courant; leurs anciennes preuves demeurent historiques. La réserve Paris satellite/hybride reste `BLOQUE` en T06.
+
+**Commandes et résultats.** `npm.cmd --prefix TD5/tests test:essentiel` a échoué avant lancement car npm ne reconnaît pas un nom de script sans `run` (code 1, stderr vide). La correction exacte `npm.cmd --prefix TD5/tests run test:essentiel` a ensuite passé 19/19 tests Node, le parcours mobile Chromium et les transitions ciblées, stderr vide, code 0. Les deux sorties brutes séparées sont sous `logs/raw/simplification-essentielle-01.*` et `simplification-essentielle-02.*`; l’extrait expurgé est dans `docs/preuves/TD5-20261213-RECETTE-FINALE.txt`.
+
+**Limites.** Le test route IGN/OSRM, GPS et caméra simulés; il ne prouve rien sur un smartphone physique. La route à plusieurs points et les quatre vues/zoom restent étayés par la recette antérieure, non répétée.
+
+**Préparation de l’archive.** L’ancienne archive locale existante a été vérifiée au chemin exact, pour 7 247 245 octets et le SHA-256 `E349FEB2AF5CA5992ED6C2CAE1A2061B45753BBB52936DFA4194B49A76BDBD58`. La tentative de la supprimer pour permettre le constructeur a été bloquée par la politique avant exécution; aucun fichier n’a changé. Repli retenu : conserver cet artefact et modifier le constructeur ignoré `logs/raw/build-archive14.ps1` pour produire un ZIP local au nom distinct « version simplifiée ». Le remplacement Drive est séparé et conserve l’ID 14.
+
+La première reconstruction distincte a copié 59 fichiers TD5; l’extraction fraîche comptait 64 fichiers, vérifiait 63 empreintes et ne trouvait aucun fichier exclu. `archive14-final-audit.ps1` a ensuite passé : 22 fichiers suivis modifiés, 17 nouveaux fichiers TD5, zéro modification TD1–TD4, 53 textes inspectés, zéro correspondance sensible, SHA-256 local/Drive égal et une seule entrée archive14. La première mise à jour Drive a gardé le même ID et le même titre; sa relecture a confirmé 7 260 102 octets et SHA-256 `B44FA7D7B64CF8319B773F8C910811E0C0C97F47E336695076E7BC5CA82F66A7`. Elle est consignée comme version intermédiaire dans `docs/COMMANDES.md`. La version de clôture a été reconstruite après les dernières mises à jour documentaires; son reçu exact est conservé dans les logs bruts exclus de l’archive.
+
+## Vérification finale du trajet et réduction de périmètre — 13 décembre 2026
+
+**Demande vérifiée.** Le trajet de Nice doit montrer tout le chemin, y compris après insertion d’une étape intermédiaire et lorsque l’utilisateur zoome. Le risque était de n’afficher que les marqueurs ou de ne conserver que le dernier segment pendant le recalcul ou la bascule cartographique.
+
+**Cause et solution retenue.** Le planificateur envoie au service routed-foot les coordonnées dans l’ordre départ → étapes → destination. La réponse `LineString` complète est conservée dans un unique état cartographique; les marqueurs d’étape sont une couche distincte. Un halo clair et sombre sous le trait principal améliore le contraste; le recadrage initial encadre la géométrie complète. Le zoom utilisateur ne remplace ni la source ni les coordonnées de route. Cette solution réutilise le rendu existant et ne crée pas d’algorithme de routage supplémentaire.
+
+**Preuve automatisée.** La recette finale `npm.cmd --prefix TD5/tests run test:finalisation` a terminé avec 19/19 tests Node, ses scénarios Playwright et code 0, `stderr` vide. Elle vérifie une requête de trois points dans l’ordre, la route de cinq sommets dans le cadre, son maintien après zoom et dans les quatre vues, les trois marqueurs, puis l’absence d’appel routage lorsqu’on change de vue. La première exécution intégrée a échoué parce que le test cherchait encore le texte agrégé `2 indications`; après inspection, l’assertion compte les deux éléments `#etapes-itineraire li`, qui correspondent au nouveau rendu. La recette complète de confirmation passe. Les traces exactes sont référencées dans `docs/COMMANDES.md`.
+
+**Preuve visuelle et limite.** `docs/preuves/TD5-20261213-NICE-ROUTE-ETAPE-ZOOM-MOBILE.png` montre le parcours en émulation mobile et la route en vue 3D. Le scénario de rendu intercepte la réponse OSRM; il établit la continuité d’affichage, pas l’exactitude d’une route à ces adresses. Une vérification séparée à faible volume a reçu une réponse routed-foot réelle `Ok`, profil `walking`, 60 sommets, 788,4 m et 639 s; une requête IGN a répondu HTTP 200 avec un résultat. Le P0 MapLibre mobile a reçu huit tuiles IGN HTTP 200 et zéro erreur navigateur; satellite/hybride ont toutefois des indicateurs de chargement incomplets et des bandes sans tuiles. Cette réserve reste visible dans la documentation et l’interface.
+
+**Clôture et transmission.** La recette exhaustive et les mesures approfondies déjà présentes n’ont pas été répétées. La simulation reste disponible comme parcours pédagogique simple. Une nouvelle archive séparée est préparée avec les sources, les tests, le guide et les captures, un manifeste vérifié après extraction et sans `logs/raw`, dépendances ou fichiers temporaires. L’archive 14 préexistante dans Drive reste intacte.
+
+**Erreur de reçu et récupération.** L’appel Drive a créé le nouveau fichier, puis le script d’orchestration a échoué pendant la sérialisation locale avec `ReferenceError: TextEncoder is not defined`. L’erreur est postérieure au téléversement; aucun second téléversement n’a été déclenché. Une lecture du dossier a retrouvé exactement un nouvel élément, et les métadonnées de celui-ci ainsi que de l’archive antérieure ont été relues. La taille et le SHA-256 du premier ZIP local concordaient avec Drive. L’ID et l’URL du nouvel élément sont dans `docs/ETAT_PROJET.md`; le reçu structuré est conservé dans `logs/raw/drive-archive14-cloture-upload-readback-01.json`.
+
+Le document final a ensuite été complété avec le lien Drive. Le contenu du nouvel élément a été remplacé par le ZIP reconstruit avec cette documentation, en gardant son ID; l’archive préexistante n’a pas été touchée. La lecture finale confirme le même ID, une taille Drive égale au ZIP local, un SHA-256 égal, une seule entrée pour le nouvel élément et la présence de l’archive précédente. Le reçu final est conservé dans `logs/raw/drive-archive14-cloture-final.json`.
+
+## Vérification ciblée de route avec étape — 13 décembre 2026
+
+**Décision.** Le périmètre a été réduit à la stabilité et à la présentation du TD5. Aucune fonctionnalité ni aucun code applicatif n’ont été ajoutés dans cette reprise. Le seul contrôle supplémentaire porte sur la demande concrète : garder le trajet lisible quand une étape est ajoutée et après zoom.
+
+**Résultat réel.** Une seule requête FOSSGIS `routed-foot` à trois jalons publics de Nice a retourné `HTTP 200`, `code=Ok`, profil `walking`, 1 700,8 m, 1 366,4 s, 23 consignes et 115 sommets. Le navigateur a affiché d’abord le trajet à deux points, puis l’ajout de Jardin Albert 1er a déclenché le calcul complet départ → Jardin → Musée. Toute la route et les trois points tiennent initialement dans le cadre. Après zoom, le tracé reste dessiné et la géométrie complète reste chargée, mais seule la partie du trajet située dans le viewport est visible. L’IGN du parcours navigateur est simulé à partir des coordonnées déjà obtenues; la réponse OSRM injectée est la réponse réelle enregistrée. Chromium bureau n’est pas un téléphone physique.
+
+**Débogage.** Trois échecs du script de preuve ont été observés et corrigés : clé de géocodage de test non normalisée pour l’accent de « Musée »; comparaison erronée des coordonnées demandées aux points OSRM accrochés; attente d’un champ d’une fonction asynchrone sans l’attendre. Les diagnostics, extraits stdout/stderr, codes et corrections sont dans `docs/COMMANDES.md`. La dernière exécution ciblée passe, code 0, sans `pageerror`; aucun correctif de l’application n’était justifié.
+
+**Livraison.** L’archive a été reconstruite après contrôle des fichiers TD5, du manifeste à l’extraction, des entrées interdites et du scan sensible. Son contenu a été actualisé sur le même élément Drive que la campagne, et les métadonnées relues confirment l’égalité de taille et d’empreinte avec le ZIP local. L’archive antérieure n’a pas été remplacée. Le reçu exact se trouve dans `logs/raw/drive-archive14-route-etape-final.json`, exclu du paquet. Aucun commit ni push n’a été réalisé; les détails Git sont contrôlés en clôture.
+
+## Contrôle visuel des fonctions essentielles — 13 décembre 2026
+
+**Objectif et cadre.** Rejouer les manipulations visibles utiles au TD5 après la réduction de périmètre, sans reprendre la campagne automatisée déjà validée. Application locale servie sur `http://127.0.0.1:8765/index.html`; interactions Chromium via Playwright. GPS, orientation et caméra sont simulés. Les sources publiques IGN et routed-foot ne sont sollicitées que par la recherche et le calcul d’itinéraire réels, une fois chacun dans le parcours correspondant.
+
+**Entrées et résultats.** GPS de test `43.697, 7.270`, précision `12 m`: démarrage/arrêt reflétés par les statuts, aucun `pageerror`, code du scénario réussi `0`. Recherche IGN `Jardin Albert 1er, 2-16 Av. de Verdun, 06000 Nice`: deux réponses HTTP 200; choix du résultat effectivement reçu `16 Avenue de Verdun 06000 Nice · Nice`, marqueur visible. Itinéraire depuis `UNPI 06 Nice, 21 Rue Alberti, 06000 Nice` vers cette destination: routed-foot HTTP 200, `code=Ok`, 772 m, 624 s, 34 sommets, 8 indications; tracé Leaflet visible et résumé à 10 min. Ce dernier parcours n’utilise pas de fix GPS réel.
+
+**AR et ressources.** En viewport portrait 390 × 844, caméra factice et Babylon.js actifs, puis fermeture confirmée par `video.srcObject === null` et piste terminée. Avec GPS et événements d’orientation injectés, la cible donne un cap direct de 253°; le cap synthétique du téléphone passe de 0° à 270° et l’angle de la flèche change. En paysage 844 × 390, le dialogue tient dans la fenêtre et le bouton Fermer reste accessible; la piste est libérée. Les copies de diagnostic affichent `Logs copiés.`; les coordonnées et adresses du scénario n’apparaissent pas dans le texte copié. Captures relues: `docs/preuves/TD5-20261213-GPS-SIMULE-START-STOP.png`, `...GEOCODAGE-LISTE.png`, `...GEOCODAGE-DESTINATION-SELECTION.png`, `...TEST-PIETON-UNPI-JARDIN.png`, `...AR-CAMERA-FICTIVE-MOBILE.png`, `...AR-FLECHE-CAP-SIMULE.png`, `...DIAGNOSTIC-COPIE-LOCALE.png`, `...AR-PAYSAGE-FICTIF.png`.
+
+**Échecs d’essai et reprises.** La racine `/` du serveur temporaire a renvoyé 404; ouvrir `/index.html` a contourné le défaut de routage de ce serveur de test. Une assertion trop stricte attendait « Jardin Albert 1er », alors que le résultat IGN était libellé comme adresse; l’inspection de la liste a permis de sélectionner le résultat réellement fourni, sans changer l’application. La tentative de géolocalisation par surcharge DevTools n’a pas produit de fix avant timeout; le scénario a alors utilisé le fournisseur géographique de Playwright. Le navigateur a refusé les vrais événements DeviceOrientation; le contrôle de rotation a donc injecté des événements synthétiques, avec plus de 150 ms entre mises à jour pour respecter le rythme d’actualisation. Une première capture AR sans position n’affichait pas de flèche car aucune cible n’était définie; le scénario directionnel a ensuite fourni GPS simulé et destination. Une première tentative d’itinéraire a expiré pendant l’attente du résultat IGN et n’a envoyé aucune requête OSRM; le parcours complet ultérieur a réussi. Des erreurs de commande/formatage de test et un nom de capture déjà utilisé ont été corrigés avant validation; aucun de ces cas ne démontre une erreur de l’application. Les sorties détaillées de ces commandes inline n’ont pas été exportées dans `logs/raw`; les valeurs observées, entrées et preuves visuelles sont consignées ici et dans `VALIDATION.md`.
+
+**Limites restantes.** Aucun smartphone n’était disponible. Les autorisations GPS/caméra/micro, l’orientation matérielle, le cadrage arrière, le paysage physique, l’audio et la reconnaissance vocale ne sont donc pas qualifiés comme essais physiques réussis. Dans ce contexte de test, MapLibre/WebGL2 a été indisponible; le plan Leaflet de repli reste affiché. Les autres contrôles MapLibre documentés antérieurement ne sont pas répétés ici. Aucun code applicatif n’a été modifié durant cette recette, aucun commit ni push n’a été effectué.
+
+## Recette visuelle de la recherche vocale — 13 décembre 2026
+
+**Objectif.** Vérifier séparément le bouton expérimental de recherche vocale, le choix explicite d’un résultat, l’arrêt/redémarrage et l’isolation des callbacks d’une ancienne session. Aucun micro réel ni service public n’est sollicité : `SpeechRecognition`, IGN et les tuiles sont simulés dans Playwright.
+
+**Commande exacte et entrée.** `npm.cmd --prefix TD5/tests run test:voix`. Le clic démarre l’écoute simulée; le résultat injecté est `Tour Eiffel`. IGN simulé retourne `Tour Eiffel · Paris · monument` et `Avenue Gustave Eiffel, Paris`; l’utilisateur clique le premier. Un cycle distinct démarre, arrête puis redémarre la reconnaissance et émet tardivement `onend` depuis l’ancienne session. Le script ajoute un horodatage aux captures pour pouvoir être relancé sans écraser les preuves antérieures.
+
+**Observation visuelle et correction de banc.** Le premier passage a réussi ses assertions, mais sa capture montrait l’état d’erreur du fond Leaflet, car le mock OSM renvoyait HTTP 204 sans image. Cette erreur appartenait au test. Le mock a été remplacé par la tuile SVG fictive déjà utilisée dans `tests/parcours.mjs`; le scénario unique a été rejoué. Les captures finales montrent la liste de résultats puis le point choisi; l’avertissement WebGL2 restant indique le repli attendu du contexte headless. Les deux captures initiales sont conservées sous les noms `...RESULTATS-HTTP204.png` et `...CHOIX-HTTP204.png` pour distinguer l’instrumentation initiale.
+
+**Résultats finaux.** Le texte remplit la recherche; deux résultats apparaissent sans choix automatique; le clic ajoute Tour Eiffel au trajet. Le texte transcrit est absent des logs. Après arrêt/redémarrage, la fin tardive de l’ancienne session ne modifie ni le bouton actif ni le statut. stdout : trois lignes `[TEST]` de réussite et les deux noms de capture; stderr vide; code `0`; zéro `pageerror`. Sorties brutes exclues de Git dans `logs/raw/recette-vocale-final.*`. Captures relues : `docs/preuves/TD5-VOIX-RECHERCHE-SIMULEE-RESULTATS-20261213192604.png` et `docs/preuves/TD5-VOIX-RECHERCHE-SIMULEE-CHOIX-20261213192604.png`.
+
+**Limite.** Ce test vérifie l’intégration UI et la gestion asynchrone sous API simulée; il ne prouve ni permission de microphone ni qualité de reconnaissance réelle sur un téléphone.
+
+## Recette visuelle des annonces de navigation — 13 décembre 2026
+
+**Objectif et entrées.** Contrôler le bouton accessible des annonces, la synthèse après calcul et l’arrêt audio lors de la désactivation. Commande : `node .\TD5\tests\recette-annonces-visuelle.mjs`. Le test clique l’activation, choisit `Départ test` et `Arrivée test`; les deux réponses IGN, le routage OSRM et les tuiles sont interceptés. La route fictive mesure 134 m et dure 105 s. `SpeechSynthesis` et `SpeechSynthesisUtterance` sont simulés; aucun son n’est produit.
+
+**Échecs puis corrections.** Premier essai : stdout vide; stderr `page.waitForFunction: Timeout 30000ms exceeded`, code `1`. L’attente ciblait la phrase de journalisation « itinéraire affiché », qui n’est pas le texte de statut dans l’interface. Le statut réel est `Itinéraire piéton · OSRM/FOSSGIS`; le test attend désormais ce texte. Deuxième essai : le trajet s’affichait mais la liste des paroles restait vide, assertion code `1`. L’affectation directe à `window.speechSynthesis` ne remplaçait pas la propriété exposée par Chromium; le mock utilise maintenant `Object.defineProperty`, comme le test existant `tests/avances.mjs`. Ces erreurs venaient du test, aucun changement de code applicatif n’a été nécessaire.
+
+**Résultat confirmé.** Le bouton passe à `aria-pressed=true`, le trajet piéton simulé est affiché et une seule phrase `Itinéraire piéton calculé.` est envoyée au synthétiseur simulé avec `lang=fr-FR`. La désactivation remet `aria-pressed=false` et annule la lecture. stdout contient trois lignes `[TEST]` de succès et le nom de la capture; stderr vide; code `0`; zéro `pageerror`. Capture relue : `docs/preuves/TD5-ANNONCES-SIMULEES-20261213193305.png`. Sorties brutes locales dans `logs/raw/recette-annonces-visuelle.*`.
+
+**Limite.** Le navigateur n’a pas émis de son réel; le volume, la voix choisie, les interruptions et la permission audio d’un téléphone restent non vérifiés physiquement.
+
+**Contrôle unitaire ciblé.** Commande `node --test TD5/tests/annonces.test.mjs`; les trois tests passent (3/3, 188,128 ms, stderr vide, code `0`). Les cas couvrent silence initial, 500 états GPS répétés sans nouvelle annonce, callbacks obsolètes, annulation et navigateur sans API. Sorties conservées dans `logs/raw/annonces-node-test.*`.
+
+## Adaptation mobile et contrôle responsive — 13 décembre 2026
+
+**Objectif.** Vérifier visuellement que la recherche, la carte et les commandes restent utilisables au téléphone en portrait et en paysage, sans prétendre remplacer un contrôle sur appareil physique.
+
+**Constats avant correction.** Dans les captures 320×568, 390×844 et 844×390, le guide était ouvert par défaut et repoussait la recherche respectivement à `searchTop=2358`, `1969` et `1085` px. À 320 px, l’en-tête était serré et la cible de la case de journalisation ne mesurait que 13 px. Aucune largeur horizontale excessive n’était observée.
+
+**Choix et correction.** Le guide démarre replié; son contenu reste accessible au toucher. Le lien du prototype monument et le mode sont redistribués sous 360 px; les libellés repliables et la ligne de journalisation ont une cible de 44 px, et la case mesure 20 px. La recette ciblée montre toutefois qu’en paysage court la carte restait hors fenêtre. Pour cette orientation seulement, les marges sont réduites et la carte est placée avant les autres contrôles de son panneau. Cela privilégie la carte en navigation paysage; la recherche y reste accessible par un petit défilement.
+
+**Validation.** Commande exacte `node .\TD5\tests\responsive-visuel.mjs`; le script démarre un serveur local éphémère, remplace les tuiles par des SVG vides et mesure les viewports 320×568, 390×844 et 844×390. Première exécution après le changement paysage : l’application n’avait ni débordement ni erreur, mais l’assertion exigeait aussi que la recherche soit dans la première fenêtre en paysage, alors que le choix UX place la carte en premier. stdout indiquait `searchTop=434`, `mapTop=184`, `visibleMapHeight=160` en paysage; stderr : assertion `Le guide masque la recherche au chargement sur un viewport téléphone`; code `1`. L’assertion a été restreinte aux deux formats portrait et une assertion paysage exige maintenant au moins 120 px de carte visible.
+
+La seconde exécution passe. stdout exact :
+
+```text
+[TEST] 320x568: viewport=320x568, documentWidth=320, guideOpen=false, guideHeight=95, searchTop=370, mapTop=897, map=264x244, visibleMapHeight=0, smallTargets=[].
+[TEST] 390x844: viewport=390x844, documentWidth=390, guideOpen=false, guideHeight=95, searchTop=353, mapTop=792, map=333x363, visibleMapHeight=52, smallTargets=[].
+[TEST] 844x390: viewport=844x390, documentWidth=844, guideOpen=false, guideHeight=78, searchTop=434, mapTop=184, map=468x160, visibleMapHeight=160, smallTargets=[].
+[TEST] Captures : TD5-RESPONSIVE-320x568-20261213195553.png, TD5-RESPONSIVE-390x844-20261213195553.png, TD5-RESPONSIVE-844x390-20261213195553.png.
+```
+
+stderr vide, code `0`, aucune erreur JavaScript. Les trois captures ont été relues. La recherche est dans la première fenêtre en portrait; la carte peut demander un défilement en portrait (52 px visibles à 390×844 et aucune à 320×568), mais reste dans le flux normal et la page ne déborde pas horizontalement. En paysage, 160 px de carte sont visibles et la recherche suit après défilement. Les traces exactes des deux essais sont dans `logs/raw/responsive-visuel-tentative1.*` et `logs/raw/responsive-visuel-final.*`; les captures sont dans `docs/preuves/`.
+
+**Limite.** Chromium émule les tailles et interactions tactiles; il ne simule ni les barres variables de Safari/Chrome mobile, ni les permissions/capteurs d’un téléphone réel. Vérifier physiquement le défilement, l’affichage plein écran, la caméra et l’orientation reste nécessaire.
+
+## Parcours interactif des commandes — 13 décembre 2026
+
+**Objectif et méthode.** Refaire les actions principales en cliquant dans l’application locale `http://127.0.0.1:8765/index.html`, avec services IGN et routed-foot réels à faible volume. Le navigateur intégré ne fournit pas de position, d’orientation, de caméra ni de microphone physiques; aucun accès à ces appareils n’a été autorisé.
+
+**Actions et résultats visibles.** Guide ouvrir/fermer; recherche vide rejetée par le champ requis; recherche IGN de deux adresses fournies par l’utilisateur, puis sélection des résultats; calcul piéton affichant 772 m et 10 min. Ajout d’une étape intermédiaire, sélection de son résultat IGN et recalcul à 1,5 km/20 min; retrait de l’étape et retour à 772 m/10 min. Zoom avant/arrière, orientation nord, sélection du plan, satellite, hybride et vue 3D : tracé conservé; les images satellite/hybride ont demandé un délai de chargement. Sélection manuelle sur la carte, recalcul, contrôle du message lorsqu’un itinéraire finit à 18 m de la destination. GPS démarré puis arrêté sans position réelle reçue. Boussole activée puis arrêtée sans cap réel. Reconnaissance vocale démarrée et arrêtée sans transcription. Annonces activées puis désactivées. Dialogue AR ouvert puis fermé : le navigateur attendait une autorisation caméra et aucun flux vidéo n’était attaché. Diagnostic ouvert, logs copiés et vérifiés sans coordonnées, adresse saisie ni URL brute; journalisation arrêtée puis réactivée.
+
+**Simulation et anomalie corrigée.** Avec une route, les contrôles pause/reprise, vitesse ×10, rejouer, cap manuel et quitter ont fonctionné. Une seconde vérification avec une destination Tour Eiffel importée, mais sans route, a montré qu’après la simulation locale de Nice la destination était restaurée alors que le cadrage restait sur Nice. Cause : le centre et le zoom initiaux n’étaient pas mémorisés dans le cas sans trajet. `app.js` mémorise désormais l’état de la carte et le restaure uniquement si aucun itinéraire n’existait avant la simulation. Commande Playwright avec clics sur démarrer/quitter et assertions de coordonnées : `node .\TD5\tests\lancer.mjs --stabilisation`, code `0`; stdout :
+
+```text
+[TEST] Navigateur chromium 158.0.8127.108.
+[TEST] MapLibre réel : départ manuel sans GPS, étape intermédiaire, destination et itinéraire recalculé en trois points.
+[TEST] Le tracé à halo reste visible après zoom et dans les quatre vues; changer de vue n’ajoute aucune requête de routage.
+[TEST] La simulation suit la géométrie OSRM préalablement calculée; MapLibre et les fonds sont chargés réellement.
+[TEST] La simulation de secours restaure le cadrage d’une destination importée sans itinéraire.
+```
+
+**Prototype monument.** Recherche Tour Eiffel dans le catalogue local, choix du résultat, chargement du modèle 3D, rotation gauche/droite et zoom/dézoom; lien de retour vers la navigation importait le nom et les coordonnées dans l’interface. La simulation sans trajet utilisait clairement l’exemple local de Nice, jamais un itinéraire vers Paris.
+
+**Responsive.** Confirmation actuelle par `node .\TD5\tests\responsive-visuel.mjs`, code `0`; stdout :
+
+```text
+[TEST] 320x568: viewport=320x568, documentWidth=320, guideOpen=false, guideHeight=95, searchTop=370, mapTop=897, map=264x244, visibleMapHeight=0, smallTargets=[].
+[TEST] 390x844: viewport=390x844, documentWidth=390, guideOpen=false, guideHeight=95, searchTop=353, mapTop=792, map=333x363, visibleMapHeight=52, smallTargets=[].
+[TEST] 844x390: viewport=844x390, documentWidth=844, guideOpen=false, guideHeight=78, searchTop=434, mapTop=184, map=468x160, visibleMapHeight=160, smallTargets=[].
+[TEST] Captures : TD5-RESPONSIVE-320x568-20261213202407.png, TD5-RESPONSIVE-390x844-20261213202407.png, TD5-RESPONSIVE-844x390-20261213202407.png.
+```
+
+La largeur documentaire correspond au viewport, aucune cible tactile active ne passe sous 44 px. En portrait, la carte nécessite un défilement (0 px visibles au chargement à 320×568 et 52 px à 390×844); en paysage court, 160 px sont visibles. L’émulation Chromium ne remplace pas un smartphone.
+
+**Preuves et limites.** Les commandes de test retournent le texte de sortie et le code, sans flux stderr séparé dans cette interface d’exécution; aucune ligne d’erreur n’est apparue pour ces deux commandes. Ce parcours visuel n’est pas un test de téléphone physique. GPS/capteurs, caméra arrière, microphone, audio réellement audible et comportement navigateur mobile restent à contrôler sur appareil.
+
+**Contrôle complémentaire des commandes GPS.** Première commande `node .\TD5\tests\lancer.mjs --essentiel` : code `1`, timeout de 5 s à l’attente de `GPS actif` lors d’un second démarrage. Le scénario avait arrêté puis redémarré le GPS sans déplacer la position géolocalisée simulée; Chromium n’a donc fourni aucun nouveau fix au nouveau watcher. Correction du seul test : déplacer le fix simulé vers 43.7002, 7.2662 avant ce démarrage. Relance ciblée : code `0`; stdout :
+
+```text
+[TEST] Navigateur chromium 158.0.8127.108.
+[TEST] Interface mobile standard : simulation disponible, fixture locale chargée seulement en repli, carte Leaflet limitée au plan.
+[TEST] Recherche IGN simulée et nom hostile affiché sans injection HTML.
+[TEST] Réponse OSRM piéton simulée : géométrie, consigne, distance et durée visibles; une seule requête.
+[TEST] Géolocalisation Chromium : arrêt/redémarrage, recentrage et sélection comme départ vérifiés; un seul recalcul après le changement.
+[TEST] Simulation sur la géométrie OSRM, restauration du plan et absence de redémarrage capteur vérifiées.
+```
+
+Le test clique sur « Recentrer » puis « Utiliser le GPS comme départ », compare le centre de la carte au fix et vérifie le recalcul simulé unique. Le mock de géolocalisation et le serveur routed-foot sont interceptés; ce résultat ne valide pas un capteur matériel. Le lanceur n’expose pas stdout/stderr séparément; le code retour ci-dessus est celui rapporté après exécution.

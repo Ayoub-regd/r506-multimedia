@@ -90,7 +90,8 @@ export default async function verifierAvance(browser, base) {
             if (number === 1) await new Promise(resolve => setTimeout(resolve, 1800));
             const distance = destination[0] > 7.285 ? 2222 : 1111;
             await route.fulfill({ status:200, json:{
-                code:"Ok", routes:[{distance,duration:600,geometry:{type:"LineString",coordinates:[depart,destination]}}],
+                code:"Ok", routes:[{distance,duration:600,geometry:{type:"LineString",coordinates:[depart,destination]},
+                    legs:[{distance,duration:600,steps:[{mode:"walking",distance,duration:600,name:"Voie simulée",maneuver:{type:"depart"}}]}]}],
             } }).catch(() => {});
         });
         const page = await contexte.newPage();

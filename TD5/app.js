@@ -1,11 +1,13 @@
 import {
-    angleRelatif, capAppareil, decrireTrajet, depuisGeoJSON, direction, distance,
+    analyserRoutePietonne, angleRelatif, capAppareil, decrireTrajet, depuisGeoJSON, direction, distance,
     distanceFinTrajet, mettreAJourProgression, pointSurTrajet, pointValide, progression,
 } from "./navigation.mjs";
 import { preparerAR } from "./ar.js";
 import { creerAnnonces } from "./annonces.mjs";
+import { creerCarte } from "./carte.mjs";
 
 const $ = id => document.getElementById(id);
+const modeTest = new URLSearchParams(location.search).get("test") === "1";
 const texte = (id, message) => { if ($(id).textContent !== message) $(id).textContent = message; };
 const NICE = { lat: 43.700, lng: 7.266 };
 const IGN = "https://data.geopf.fr/geocodage/search";
@@ -13,12 +15,11 @@ const ROUTAGE = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/"
 const MAX_AGE = 20000;
 const MAX_PRECISION = 60;
 const MAX_PRECISION_ARRIVEE = 25;
-const DEMO = decrireTrajet([
-    { lat: 43.6973, lng: 7.2706 }, { lat: 43.69755, lng: 7.27125 },
-    { lat: 43.69704, lng: 7.27175 }, { lat: 43.69668, lng: 7.27235 },
-]);
-let carte, repere, cercle, marqueurDestination, ligne;
+let DEMO = null;
+let carte;
 let position = null;
+let pointDepart = null;
+let etapes = [];
 let destination = null;
 let trajet = null;
 let progres = 0;
@@ -31,6 +32,12 @@ let gps = "GPS inactif.";
 let simulation = false;
 let minuterieDemo = null;
 let metresDemo = 0;
+let dernierTempsDemo = 0;
+let secondesSimulation = 0;
+let etatAvantDemo = null;
+let transitionSimulation = false;
+let minuterieRecalculEtape = null;
+let sequenceEtape = 0;
 let cap = null;
 let dateCap = 0;
 let orientation = "Boussole inactive.";
@@ -58,6 +65,50 @@ function formaterDistance(metres) {
         : (metres / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " km";
 }
 
+function formaterDuree(secondes) {
+    const minutes = Math.max(0, Math.round(secondes / 60));
+    if (minutes < 60) return `${minutes} min`;
+    return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function decrireManoeuvre(instruction) {
+    const type = String(instruction?.type ?? "").toLowerCase();
+    const direction = String(instruction?.direction ?? "").toLowerCase();
+    const directions = {
+        left: "à gauche", "slight left": "légèrement à gauche", "sharp left": "franchement à gauche",
+        right: "à droite", "slight right": "légèrement à droite", "sharp right": "franchement à droite",
+        straight: "tout droit", uturn: "faites demi-tour",
+    };
+    if (type === "depart") return "Commencez à pied";
+    if (type === "arrive") return "Arrivée à destination";
+    if (["roundabout", "rotary", "roundabout turn"].includes(type)) return "Au rond-point, suivez la sortie indiquée";
+    if (["turn", "end of road", "fork"].includes(type)) {
+        return directions[direction] ? `Tournez ${directions[direction]}` : "Suivez la direction indiquée";
+    }
+    if (["merge", "on ramp", "off ramp"].includes(type)) return "Suivez la voie indiquée";
+    return "Continuez";
+}
+
+function importerDestinationDepuisURL() {
+    const params = new URLSearchParams(location.search);
+    const nom = params.get("destination");
+    const latitude = params.get("lat");
+    const longitude = params.get("lng");
+    if (nom === null && latitude === null && longitude === null) return;
+    const point = { lat: Number(latitude), lng: Number(longitude) };
+    if (!nom?.trim() || latitude === null || longitude === null || !latitude.trim() || !longitude.trim()
+        || nom.length > 100 || /[\u0000-\u001f\u007f]/.test(nom) || !pointValide(point)) {
+        texte("statut-planification", "Lien de destination invalide. Choisissez le lieu manuellement.");
+        journaliser("NAVIGATION", "warn", "Lien de destination externe rejeté.");
+        return;
+    }
+    destination = { ...point, role: "destination", nom: nom.trim() };
+    texte("destination", destination.nom);
+    texte("statut-planification", `Destination importée : ${destination.nom}. Sélectionnez un départ sur la carte ou démarrez le GPS.`);
+    texte("statut-trajet", "Choisissez un départ puis calculez l’itinéraire piéton.");
+    journaliser("NAVIGATION", "info", "Destination publique importée depuis le prototype 3D.");
+}
+
 // Les messages viennent uniquement du code. Aucune valeur saisie, URL ni coordonnée.
 function journaliser(categorie, niveau, message, delai = 0) {
     if (!$("activer-logs").checked) return;
@@ -76,91 +127,171 @@ const ar = preparerAR({
     actualiser: afficherDirection,
 });
 
-function initialiserCarte() {
-    if (!window.L || !$("leaflet-css").sheet) {
-        etatCarte = "Leaflet indisponible";
-        texte("statut-carte", "Carte indisponible. La recherche et le guidage restent accessibles.");
-        journaliser("MAP", "error", "Leaflet indisponible.");
-        return;
+function pointsAffiches() {
+    const depart = pointDepart ?? (position ? { ...position, role: "depart", nom: "Position GPS actuelle" } : null);
+    return [depart, ...etapes, destination].filter(Boolean);
+}
+
+function pointsDemandes() {
+    const points = pointsAffiches();
+    return points.length >= 2 && points[0].role === "depart"
+        && points.at(-1).role === "destination" ? points : [];
+}
+
+function afficherPoints() {
+    const liste = $("points-itineraire");
+    const points = pointsAffiches();
+    liste.replaceChildren();
+    for (const [index, point] of points.entries()) {
+        const item = document.createElement("li");
+        const libelle = point.role === "depart" ? "Départ" : point.role === "destination" ? "Destination" : `Étape ${index}`;
+        const textePoint = document.createElement("span");
+        textePoint.textContent = `${libelle} : ${point.nom}`;
+        item.append(textePoint);
+        if (point.role === "etape") {
+            const retirer = document.createElement("button");
+            retirer.type = "button";
+            retirer.textContent = "Retirer";
+            retirer.setAttribute("aria-label", `Retirer ${point.nom} du trajet`);
+            retirer.addEventListener("click", () => retirerEtape(point.id));
+            item.append(retirer);
+        }
+        liste.append(item);
     }
-    carte = L.map("carte").setView(NICE, 13);
-    const fond = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    });
-    let erreurTuiles = false;
-    fond.on("loading", () => { erreurTuiles = false; });
-    fond.on("tileerror", () => {
-        erreurTuiles = true;
-        etatCarte = "Tuiles indisponibles";
-        texte("statut-carte", "Le fond de carte est partiellement ou totalement indisponible.");
-        journaliser("MAP", "warn", "Chargement de tuiles en échec.", 10000);
-    });
-    fond.on("load", () => {
-        if (erreurTuiles) return;
-        etatCarte = "Tuiles chargées";
-        texte("statut-carte", "");
-    });
-    fond.addTo(carte);
-    carte.on("click", ({ latlng }) => {
-        if (!simulation) choisirDestination(latlng.wrap(), "Point sélectionné sur la carte");
-    });
-    journaliser("MAP", "info", "Carte Leaflet initialisée.");
+    carte?.setPoints(points);
+    $("depart-gps").disabled = !position || simulation;
+}
+
+function retirerEtape(id) {
+    const avaitTrajet = Boolean(trajet);
+    etapes = etapes.filter(point => point.id !== id);
+    changerPoints("Étape retirée.", avaitTrajet);
+}
+
+function changerPoints(message, recalculer = false) {
+    annulerRoutage();
+    annoncesNavigation.reinitialiser();
+    if (trajet) effacerTrajet();
+    progressionEnAttente = null;
+    progres = 0;
+    arrivee = false;
+    afficherPoints();
+    texte("destination", destination?.nom ?? "Aucune destination choisie.");
+    texte("statut-planification", message);
+    texte("statut-trajet", message);
+    journaliser("NAVIGATION", "info", "Points de l’itinéraire mis à jour.");
+    actualiser();
+    clearTimeout(minuterieRecalculEtape);
+    if (recalculer && pointsDemandes().length >= 2) {
+        minuterieRecalculEtape = setTimeout(calculer, 1100);
+    }
+}
+
+function choisirPoint(point, nom, role = $("type-point").value, centrer = false) {
+    if (!pointValide(point) || !["depart", "etape", "destination"].includes(role)) return;
+    const avaitTrajet = Boolean(trajet);
+    annulerRecherche();
+    if (role === "depart") pointDepart = { lat: point.lat, lng: point.lng, role, nom };
+    else if (role === "destination") destination = { lat: point.lat, lng: point.lng, role, nom };
+    else {
+        if (etapes.length >= 3) {
+            texte("statut-planification", "Trois étapes intermédiaires au maximum sont autorisées.");
+            return;
+        }
+        etapes.push({ lat: point.lat, lng: point.lng, role, nom, id: ++sequenceEtape });
+    }
+    $("type-point").value = "destination";
+    changerPoints(role === "etape" ? "Étape ajoutée; trajet complet en cours de mise à jour." : "Point ajouté au trajet.", avaitTrajet);
+    if (centrer) carte?.setView(point, 16);
+    journaliser("NAVIGATION", "info", role === "etape" ? "Étape intermédiaire ajoutée." : "Départ ou destination sélectionné.");
+}
+
+function choisirPositionGPSCommeDepart() {
+    if (!position || !pointValide(position)) return;
+    pointDepart = { lat: position.lat, lng: position.lng, role: "depart", nom: "Position GPS actuelle (approximative)" };
+    changerPoints("Position GPS ajoutée comme départ. Le calcul reste possible même si sa précision est faible.", Boolean(trajet));
+}
+
+async function initialiserCarte() {
+    try {
+        carte = await creerCarte({ element: $("carte"), centre: NICE, journaliser,
+            onSelection: point => { if (!simulation) choisirPoint(point, "Point choisi sur la carte"); } });
+        etatCarte = carte.moteur;
+        if (modeTest) {
+            let horodatageDemoTest = 0;
+            window.testCarteState = () => carte?.state();
+            window.testAppState = () => ({ simulation, progression: metresDemo, renduDemoActif: minuterieDemo !== null,
+                gpsActif: suivi !== null, points: pointsAffiches().length, itineraireActif: Boolean(trajet),
+                longueurMetres: trajet?.longueur ?? 0, routeDistance: trajet?.distance ?? null,
+                routePoints: trajet?.points?.length ?? 0, routeFictive: Boolean(trajet?.fictif), visible: !document.hidden });
+            window.testDemoProgressTo = metres => {
+                if (!simulation || !trajet || !Number.isFinite(metres)) return false;
+                metresDemo = Math.min(trajet.longueur, Math.max(0, metres));
+                horodatageDemoTest = Math.max(Date.now(), horodatageDemoTest) + 1000;
+                positionDemo(horodatageDemoTest);
+                if (metresDemo >= trajet.longueur) pauseDemo();
+                return metresDemo;
+            };
+        }
+        afficherPoints();
+        carte.setMode("plan");
+        if (destination) carte.setView(destination, 16);
+        if (carte.moteur.startsWith("Leaflet")) {
+            for (const option of $("vue-carte").options) option.disabled = option.value !== "plan";
+            texte("statut-carte", "WebGL2 ou la carte 3D est indisponible. Le plan Leaflet reste utilisable.");
+        } else {
+            texte("statut-carte", "Plan disponible. Satellite, hybride et vue 3D expérimentaux; chargement d’images incomplet observé à Paris.");
+        }
+    } catch (erreur) {
+        etatCarte = "Indisponible";
+        texte("statut-carte", "Carte indisponible. Recherche et guidage restent accessibles.");
+        journaliser("MAP", "error", "Carte indisponible.");
+    }
 }
 
 function dessinerPosition() {
-    if (!carte || !position) return;
-    if (!repere) {
-        cercle = L.circle(position, { color: "#007d73", weight: 1, interactive: false }).addTo(carte);
-        repere = L.circleMarker(position, {
-            radius: 7, color: "white", weight: 2, fillColor: "#006451", fillOpacity: 1, interactive: false,
-        }).addTo(carte);
-    }
-    cercle.setLatLng(position).setRadius(position.accuracy);
-    repere.setLatLng(position);
-}
-
-function choisirDestination(point, nom, centrer = false) {
-    if (!pointValide(point)) return;
-    annulerRecherche();
-    annulerRoutage();
-    annoncesNavigation.reinitialiser();
-    effacerTrajet();
-    destination = { lat: point.lat, lng: point.lng, nom };
-    if (carte) {
-        marqueurDestination ??= L.marker(point, { alt: "Destination", interactive: false, keyboard: false }).addTo(carte);
-        marqueurDestination.setLatLng(point);
-        if (centrer) carte.setView(point, 16);
-    }
-    texte("destination", nom);
-    texte("statut-trajet", "Destination choisie. Calculez l’itinéraire piéton.");
-    journaliser("NAVIGATION", "info", "Destination sélectionnée.");
-    actualiser();
+    carte?.setPosition(position);
+    afficherPoints();
 }
 
 function effacerTrajet() {
-    ligne?.remove();
-    ligne = null;
     trajet = null;
     progres = 0;
     progressionEnAttente = null;
     arrivee = false;
+    carte?.setRoute(null, pointsAffiches());
     $("resume-trajet").hidden = true;
+    $("etapes-itineraire").replaceChildren();
+    $("etapes-itineraire").hidden = true;
     $("fin-trajet").hidden = true;
     texte("fin-trajet", "");
 }
 
 function afficherTrajet(data, fictif = false) {
     effacerTrajet();
-    trajet = data;
-    if (carte) {
-        ligne = L.polyline(data.points, { color: "#006dba", weight: 5, dashArray: fictif ? "8 7" : null, interactive: false }).addTo(carte);
-        carte.fitBounds(ligne.getBounds(), { padding: [24, 24], maxZoom: 17 });
-    }
+    trajet = { ...data, fictif };
+    carte?.setRoute(trajet, pointsAffiches(), true);
     const longueur = formaterDistance(data.distance);
-    const duree = Math.max(1, Math.round(data.duree / 60)) + " min";
-    texte("statut-trajet", fictif ? "Tracé fictif" : "Itinéraire piéton · OSRM/FOSSGIS");
+    const duree = formaterDuree(data.duree);
+    texte("statut-trajet", fictif ? "Simulation d’un itinéraire piéton local"
+        : simulation ? "Simulation de l’itinéraire piéton calculé · OSRM/FOSSGIS" : "Itinéraire piéton · OSRM/FOSSGIS");
     texte("resume-trajet", longueur + " · Durée estimée " + duree);
     $("resume-trajet").hidden = false;
+    const listeInstructions = $("etapes-itineraire");
+    listeInstructions.replaceChildren();
+    for (const instruction of Array.isArray(data.instructions) ? data.instructions : []) {
+        if (!instruction || !Number.isFinite(instruction.distance) || !Number.isFinite(instruction.duree)) continue;
+        const item = document.createElement("li");
+        const manoeuvre = document.createElement("strong");
+        manoeuvre.textContent = decrireManoeuvre(instruction);
+        const voie = document.createElement("span");
+        voie.textContent = instruction.nom ? ` · ${instruction.nom}` : "";
+        const details = document.createElement("small");
+        details.textContent = `${formaterDistance(instruction.distance)} · ${formaterDuree(instruction.duree)}`;
+        item.append(manoeuvre, voie, details);
+        listeInstructions.append(item);
+    }
+    listeInstructions.hidden = listeInstructions.childElementCount === 0;
     const ecartFinal = distanceFinTrajet(data, destination);
     const finNonRoutée = !fictif && ecartFinal !== null && ecartFinal > 15;
     texte("fin-trajet", finNonRoutée
@@ -372,7 +503,7 @@ async function chercher(event) {
             const item = document.createElement("li");
             const bouton = document.createElement("button");
             bouton.textContent = libelle;
-            bouton.onclick = () => choisirDestination(point, libelle, true);
+            bouton.onclick = () => choisirPoint(point, libelle, $("type-point").value, true);
             item.append(bouton);
             resultats.append(item);
         }
@@ -495,19 +626,20 @@ function arreterRechercheVocale() {
 }
 
 async function calculer() {
-    if (!mesureUtile() || !destination || routage || simulation) return;
+    const points = pointsDemandes();
+    if (points.length < 2 || !destination || routage || simulation) return;
     if (performance.now() - derniereRoute < 1000) {
         texte("statut-trajet", "Attendez une seconde avant de recalculer.");
         return;
     }
-    if (distance(position, destination) < 1) {
-        texte("statut-trajet", "Départ et destination confondus.");
+    if (points.some((point, index) => index > 0 && distance(points[index - 1], point) < 1)) {
+        texte("statut-trajet", "Deux points successifs du trajet sont confondus.");
         return;
     }
     derniereRoute = performance.now();
     annoncesNavigation.reinitialiser();
     const coord = p => [p.lng.toFixed(6), p.lat.toFixed(6)].join(",");
-    const url = ROUTAGE + coord(position) + ";" + coord(destination) + "?overview=full&steps=true&geometries=geojson";
+    const url = ROUTAGE + points.map(coord).join(";") + "?overview=full&steps=true&geometries=geojson";
     const controleur = routage = new AbortController();
     etatOSRM = "En cours";
     texte("statut-trajet", "Calcul de l’itinéraire piéton…");
@@ -516,18 +648,12 @@ async function calculer() {
     try {
         const data = await recevoirJSON(url, controleur, "ROUTING");
         if (routage !== controleur) return;
-        if (["NoRoute", "NoSegment"].includes(data?.code)) throw new Error("Aucun itinéraire piéton trouvé.");
-        const route = data?.code === "Ok" ? data.routes?.[0] : null;
-        const coords = route?.geometry?.type === "LineString" && route.geometry.coordinates;
-        const points = Array.isArray(coords) ? coords.map(depuisGeoJSON) : [];
-        if (points.length < 2 || points.some(p => !p) || !Number.isFinite(route.distance)
-            || !Number.isFinite(route.duration) || route.distance < 0 || route.duration < 0) {
-            throw new Error("Format d’itinéraire inattendu.");
-        }
-        const nouveau = decrireTrajet(points);
-        if (!nouveau.segments.length) throw new Error("Itinéraire piéton trop court.");
+        const nouveau = analyserRoutePietonne(data, points);
+        const description = decrireTrajet(nouveau.points);
+        if (!description.segments.length) throw new Error("Itinéraire piéton trop court.");
         etatOSRM = "Itinéraire reçu";
-        afficherTrajet({ ...nouveau, distance: route.distance, duree: route.duration });
+        afficherTrajet({ ...description, distance: nouveau.distance, duree: nouveau.duree,
+            instructions: nouveau.instructions });
         annoncesNavigation.annoncer("itineraire-" + (++numeroAnnonceTrajet), "Itinéraire piéton calculé.");
         journaliser("ROUTING", "info", "Itinéraire piéton affiché.");
     } catch (erreur) {
@@ -634,8 +760,11 @@ function actualiser() {
     $("demarrer").disabled = simulation || suivi !== null;
     $("arreter").disabled = suivi === null;
     $("recentrer").disabled = !carte || !position;
-    $("calculer").disabled = simulation || !mesureUtile() || !destination || !!routage;
+    $("depart-gps").disabled = !position || simulation;
+    $("calculer").disabled = simulation || pointsDemandes().length < 2 || !destination || !!routage;
     texte("calculer", trajet ? "Recalculer l’itinéraire" : "Calculer l’itinéraire");
+    $("demo").disabled = transitionSimulation;
+    texte("demo", simulation ? "Quitter la simulation" : "Simuler un trajet");
     const attenteCap = etatCapteur === "écoute" && Date.now() - dateCap >= 5000;
     const boussoleActive = ["écoute", "permission"].includes(etatCapteur);
     texte("orientation", boussoleActive ? "Arrêter la boussole" : "Activer la boussole");
@@ -702,32 +831,44 @@ function arreterOrientation() {
     dateCap = 0;
 }
 
-function positionDemo() {
-    position = { ...pointSurTrajet(DEMO, metresDemo), accuracy: 5, timestamp: Date.now() };
+function positionDemo(horodatage = Date.now()) {
+    if (!trajet) return;
+    const point = pointSurTrajet(trajet, metresDemo);
+    position = { ...point, accuracy: 5, timestamp: horodatage };
+    if ($("mode-cap-demo").value === "automatique") {
+        cap = direction(point, pointSurTrajet(trajet, Math.min(trajet.longueur, metresDemo + 15))) ?? cap;
+    }
     dessinerPosition();
+    texte("temps-demo", `Temps de simulation : ${formaterDuree(secondesSimulation)} · Estimation de marche : ${formaterDuree(trajet.duree)}`);
     actualiser();
 }
 
 function jouerDemo() {
-    if (minuterieDemo !== null || metresDemo >= DEMO.longueur) return;
+    if (minuterieDemo !== null || !trajet || metresDemo >= trajet.longueur) return;
     texte("pause-demo", "Pause");
+    dernierTempsDemo = performance.now();
     minuterieDemo = setInterval(() => {
-        metresDemo = Math.min(DEMO.longueur, metresDemo + 8);
+        const maintenant = performance.now();
+        const secondes = Math.max(0, (maintenant - dernierTempsDemo) / 1000);
+        dernierTempsDemo = maintenant;
+        secondesSimulation += secondes;
+        metresDemo = Math.min(trajet.longueur, metresDemo + secondes * 1.3 * Number($("vitesse-demo").value));
         positionDemo();
-        if (metresDemo >= DEMO.longueur) pauseDemo();
-    }, 400);
+        if (metresDemo >= trajet.longueur) pauseDemo();
+    }, 250);
 }
 
 function pauseDemo() {
     clearInterval(minuterieDemo);
     minuterieDemo = null;
     texte("pause-demo", "Reprendre");
-    $("pause-demo").disabled = metresDemo >= DEMO.longueur;
+    $("pause-demo").disabled = Boolean(trajet && metresDemo >= trajet.longueur);
 }
 
 function rejouer() {
     pauseDemo();
     metresDemo = 0;
+    secondesSimulation = 0;
     progres = 0;
     progressionEnAttente = null;
     arrivee = false;
@@ -736,36 +877,101 @@ function rejouer() {
     jouerDemo();
 }
 
-function basculerDemo() {
-    arreterRechercheVocale();
-    ar.fermer();
-    arreterGPS();
-    arreterOrientation();
-    annulerRecherche();
-    annulerRoutage();
-    effacerTrajet();
-    for (const couche of [repere, cercle, marqueurDestination]) couche?.remove();
-    repere = cercle = marqueurDestination = position = destination = null;
-    simulation = !simulation;
-    $("mode").classList.toggle("simulation", simulation);
-    texte("mode", simulation ? "Simulation" : "Mode réel");
-    texte("demo", simulation ? "Quitter la démonstration" : "Lancer la démonstration");
-    $("commandes-demo").hidden = !simulation;
-    for (const id of ["adresse", "chercher", "voix", "orientation"]) $(id).disabled = simulation;
-    if (simulation) {
-        gps = "Position GPS simulée";
-        cap = Number($("cap-demo").value);
-        choisirDestination(DEMO.points.at(-1), "Destination fictive · Nice");
-        afficherTrajet({ ...DEMO, distance: DEMO.longueur, duree: DEMO.longueur / 1.3 }, true);
-        rejouer();
-    } else {
-        pauseDemo();
-        carte?.setView(NICE, 13);
-        texte("destination", "Touchez la carte ou choisissez un résultat.");
-        texte("statut-trajet", "Choisissez une destination et démarrez le GPS.");
+async function basculerDemo() {
+    if (transitionSimulation) return;
+    transitionSimulation = true;
+    $("demo").disabled = true;
+    try {
+        if (!simulation) {
+            const routePlanifiee = !routage && trajet?.points?.length > 1 ? trajet : null;
+            if (!routePlanifiee && !DEMO) {
+                try {
+                    const { ITINERAIRE_DEMO } = await import("./demo-route.mjs");
+                    DEMO = { ...decrireTrajet(ITINERAIRE_DEMO.points), distance: ITINERAIRE_DEMO.distance,
+                        duree: ITINERAIRE_DEMO.duree, instructions: ITINERAIRE_DEMO.instructions,
+                        jalons: ITINERAIRE_DEMO.jalons, labels: ITINERAIRE_DEMO.labels, attribution: ITINERAIRE_DEMO.attribution };
+                } catch {
+                    texte("statut-demo", "Simulation indisponible : la route locale de repli n’a pas pu être chargée.");
+                    return;
+                }
+            }
+            const vueCarteAvantDemo = carte ? await carte.state() : null;
+            etatAvantDemo = { position, pointDepart, etapes, destination, trajet, progres,
+                progressionEnAttente, arrivee, gps, etatOSRM };
+            etatAvantDemo.vueCarte = vueCarteAvantDemo;
+            if (suivi !== null) arreterGPS("GPS arrêté pendant la simulation; il ne redémarrera pas automatiquement.");
+            arreterRechercheVocale();
+            ar.fermer();
+            arreterOrientation();
+            annulerRecherche();
+            annulerRoutage();
+            clearTimeout(minuterieRecalculEtape);
+            simulation = true;
+            gpsMesureValide = false;
+            gps = "Position simulée · aucun capteur GPS utilisé";
+            cap = Number($("cap-demo").value);
+            metresDemo = 0;
+            secondesSimulation = 0;
+            $("mode").classList.add("simulation");
+            texte("mode", "Simulation");
+            $("commandes-demo").hidden = false;
+            for (const id of ["adresse", "chercher", "voix", "orientation", "type-point"]) $(id).disabled = true;
+            if (routePlanifiee) {
+                trajet = { ...routePlanifiee, ...decrireTrajet(routePlanifiee.points),
+                    distance: routePlanifiee.distance, duree: routePlanifiee.duree,
+                    instructions: routePlanifiee.instructions ?? [], fictif: false };
+                texte("statut-demo", "Simulation du trajet piéton calculé. La position suit sa géométrie OSRM; aucune nouvelle requête n’est envoyée.");
+                texte("demo-attribution", "Géométrie et consignes de l’itinéraire calculé; vitesse de base 1,3 m/s, modifiable ci-dessous.");
+            } else {
+                pointDepart = { ...DEMO.jalons[0], role: "depart", nom: DEMO.labels[0] };
+                etapes = DEMO.jalons.slice(1, -1).map(point => ({ ...point, role: "etape", id: ++sequenceEtape }));
+                destination = { ...DEMO.jalons.at(-1), role: "destination", nom: DEMO.labels.at(-1) };
+                position = null;
+                trajet = { ...decrireTrajet(DEMO.points), distance: DEMO.distance, duree: DEMO.duree,
+                    instructions: DEMO.instructions, fictif: true };
+                texte("statut-demo", "Aucun itinéraire calculé : exemple local de Nice utilisé. Cette simulation ne représente pas votre destination.");
+                texte("demo-attribution", `${DEMO.attribution} Fixture hors ligne; aucun GPS ni appel de routage n’est utilisé.`);
+            }
+            afficherPoints();
+            afficherTrajet(trajet, trajet.fictif);
+            rejouer();
+        } else {
+            pauseDemo();
+            simulation = false;
+            $("mode").classList.remove("simulation");
+            texte("mode", "Mode réel");
+            $("commandes-demo").hidden = true;
+            for (const id of ["adresse", "chercher", "voix", "orientation", "type-point"]) $(id).disabled = false;
+            const etat = etatAvantDemo;
+            etatAvantDemo = null;
+            pointDepart = etat?.pointDepart ?? null;
+            etapes = etat?.etapes ?? [];
+            destination = etat?.destination ?? null;
+            position = etat?.position ?? null;
+            trajet = null;
+            progres = etat?.progres ?? 0;
+            progressionEnAttente = etat?.progressionEnAttente ?? null;
+            arrivee = etat?.arrivee ?? false;
+            gpsMesureValide = false;
+            gps = etat?.gps === "GPS inactif." ? etat.gps : "GPS arrêté à la sortie de la simulation; redémarrez-le manuellement.";
+            etatOSRM = etat?.etatOSRM ?? etatOSRM;
+            metresDemo = 0;
+            secondesSimulation = 0;
+            afficherPoints();
+            if (etat?.trajet) afficherTrajet(etat.trajet);
+            else effacerTrajet();
+            carte?.setPosition(position);
+            if (!etat?.trajet && Number.isFinite(etat?.vueCarte?.zoom)
+                && Number.isFinite(etat.vueCarte.centre?.lat) && Number.isFinite(etat.vueCarte.centre?.lng)) {
+                carte?.setView(etat.vueCarte.centre, etat.vueCarte.zoom);
+            }
+            texte("statut-planification", "État du trajet restauré. Le GPS et les capteurs restent arrêtés; redémarrez-les manuellement.");
+        }
+        journaliser("NAVIGATION", "info", simulation ? "Simulation démarrée sur la géométrie du trajet planifié ou la fixture locale." : "Plan antérieur restauré; aucun capteur redémarré.");
+    } finally {
+        transitionSimulation = false;
+        actualiser();
     }
-    journaliser("NAVIGATION", "info", simulation ? "Mode simulation démarré." : "Mode réel restauré.");
-    actualiser();
 }
 
 function afficherDiagnostic() {
@@ -802,9 +1008,30 @@ function connexion() {
         navigator.onLine ? "Navigateur en ligne." : "Navigateur hors connexion.");
 }
 
+$("vue-carte").addEventListener("change", async () => {
+    if (!carte) return;
+    const mode = $("vue-carte").value;
+    const disponible = await carte.setMode(mode);
+    if (!disponible) {
+        $("vue-carte").value = "plan";
+        for (const option of $("vue-carte").options) option.disabled = option.value !== "plan";
+        texte("statut-carte", "Seul le plan est disponible avec la carte de secours Leaflet.");
+    } else {
+        texte("statut-carte", mode === "satellite" || mode === "hybride"
+            ? "Vue expérimentale IGN : le chargement complet des images n’est pas garanti; des tuiles manquantes ont été observées à Paris."
+            : mode === "3d" ? "Vue inclinée 3D expérimentale. Le plan 2D reste disponible."
+                : "Plan disponible; trajet, points et position restent visibles.");
+    }
+});
+
 $("recherche").addEventListener("submit", chercher);
 $("adresse").addEventListener("input", annulerRecherche);
 $("voix").onclick = lancerRechercheVocale;
+if (modeTest) {
+    $("demo").disabled = false;
+    texte("demo", "Lancer la démonstration");
+    texte("statut-demo", "Simulation locale active uniquement pour les vérifications automatisées.");
+}
 $("annonces-vocales").disabled = !annoncesNavigation.disponible;
 $("annonces-vocales").onclick = () => {
     const active = !annoncesNavigation.active;
@@ -818,6 +1045,7 @@ $("annonces-vocales").onclick = () => {
 $("demarrer").onclick = demarrerGPS;
 $("arreter").onclick = () => arreterGPS();
 $("recentrer").onclick = () => { if (position) carte?.setView(position, 16); };
+$("depart-gps").onclick = choisirPositionGPSCommeDepart;
 $("calculer").onclick = calculer;
 $("orientation").onclick = () => {
     if (["permission", "écoute"].includes(etatCapteur)) {
@@ -830,6 +1058,12 @@ $("orientation").onclick = () => {
 $("demo").onclick = basculerDemo;
 $("pause-demo").onclick = () => minuterieDemo === null ? jouerDemo() : pauseDemo();
 $("rejouer").onclick = rejouer;
+$("mode-cap-demo").onchange = () => {
+    const manuel = $("mode-cap-demo").value === "manuel";
+    $("cap-demo").hidden = !manuel;
+    $("libelle-cap-demo").hidden = !manuel;
+    if (!manuel && simulation) positionDemo();
+};
 $("cap-demo").oninput = () => { cap = Number($("cap-demo").value); afficherDirection(); };
 $("ouvrir-ar").onclick = () => {
     if (!simulation) activerOrientation();
@@ -893,6 +1127,7 @@ function gererVisibiliteApplication() {
 window.addEventListener("pagehide", arreterActualisation);
 window.addEventListener("pageshow", demarrerActualisation);
 document.addEventListener("visibilitychange", gererVisibiliteApplication);
+importerDestinationDepuisURL();
 initialiserCarte();
 connexion();
 actualiser();

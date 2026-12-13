@@ -29,7 +29,8 @@ export default async function verifierCompatibilite(browser, base) {
             requetesRoutage++;
             const segment=new URL(route.request().url()).pathname.split("/route/v1/driving/")[1];
             const [start,end]=segment.split(";").map(part=>part.split(",").map(Number));
-            return route.fulfill({status:200,json:{code:"Ok",routes:[{distance:1200,duration:480,geometry:{type:"LineString",coordinates:[start,end]}}]}});
+            return route.fulfill({status:200,json:{code:"Ok",routes:[{distance:1200,duration:480,geometry:{type:"LineString",coordinates:[start,end]},
+                legs:[{distance:1200,duration:480,steps:[{mode:"walking",distance:1200,duration:480,name:"Voie simulée",maneuver:{type:"depart"}}]}]}]}});
         });
         const page=await context.newPage();
         page.on("pageerror",error=>erreurs.push(error.message));

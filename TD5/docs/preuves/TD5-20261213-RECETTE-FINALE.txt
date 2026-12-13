@@ -1,0 +1,18 @@
+# Extrait expurgé — recette essentielle simplifiée TD5 — 13 décembre 2026
+
+Commande finale : `npm.cmd --prefix TD5/tests run test:essentiel`
+Navigateur : Chromium 158.0.8127.108; parcours Playwright mobile 390 × 844.
+Code de sortie : 0. stderr : vide.
+
+stdout observé :
+
+- `tests 19`, `pass 19`, `fail 0` pour les tests unitaires/navigation, routage et caméra.
+- Interface standard : démonstration désactivée; son module local n’est pas chargé; avec le repli Leaflet, seul le plan est disponible.
+- Recherche IGN simulée : quatre requêtes contrôlées pour deux recherches; contenu HTML hostile rendu en texte.
+- Réponse de route OSRM `routed-foot` simulée : une seule requête, géométrie dessinée, distance 900 m et durée estimée 12 min.
+- Position GPS Chromium simulée : démarrage puis arrêt du suivi; aucune exception JavaScript pendant le parcours.
+- Transitions : GPS et caméra simulés, moteurs Babylon, pistes et minuteurs libérés.
+
+Les services, tuiles, position et pistes sont simulés/interceptés; aucune charge n’a été envoyée aux services publics. Ce test ne valide pas les capteurs ni la caméra d’un smartphone.
+
+Une première commande sans le sous-ordre `run` a été rejetée par npm avant de lancer les tests (code 1); commande et stdout exacts sont conservés dans `logs/raw/simplification-essentielle-01.*`. La commande corrigée et ses sorties intégrales sont dans `logs/raw/simplification-essentielle-02.*`. La recette exhaustive antérieure n’a pas été répétée.

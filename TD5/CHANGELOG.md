@@ -1,5 +1,35 @@
 # Changements TD5
 
+## Ajustements responsive téléphone — 13 décembre 2026
+
+- Le guide démarre replié afin de garder la recherche visible sans défilement sur les formats portrait contrôlés.
+- À 320 px, l’en-tête et les boutons de recherche s’adaptent sans débordement horizontal; les commandes actives contrôlées offrent au moins 44 px de hauteur de cible.
+- En paysage court (844 × 390), les marges diminuent et la carte apparaît en tête du panneau; la recette mesure 160 px de carte visibles. La recherche reste juste sous la fenêtre et s’atteint par défilement.
+- Recette Playwright Chromium dédiée : 320 × 568, 390 × 844 et 844 × 390; captures relues, aucun débordement ni erreur JavaScript. C’est une émulation navigateur, pas un essai sur téléphone physique.
+
+## Stabilisation fonctionnelle et cartographie — 13 décembre 2026
+
+- Les consignes textuelles des étapes OSRM s’affichent à côté de la géométrie, de la distance et de la durée estimée.
+- « Simuler un trajet » est utilisable normalement : elle suit d’abord la route calculée, sinon choisit la fixture de Nice en l’annonçant. La vitesse de base est 1,3 m/s; pause/reprise, replay et multiplicateurs ×1/×2/×5/×10 sont accessibles. Quitter restaure la route préparée et laisse les capteurs arrêtés.
+- Le guide explique les actions et prérequis. Les vues IGN préviennent que des tuiles peuvent manquer. Les captures P0 ajoutent les quatre fonds à Nice sur bureau et émulation mobile; satellite/hybride restent expérimentaux malgré des images visibles.
+- La page monument est en deux colonnes sur bureau et empilée sur mobile; la carte et le GLB restent indépendants.
+- Recette `test:finalisation` : 19/19 tests Node, parcours Playwright essentiel, transitions, quatre vues/simulation et monument bureau/mobile; services IGN/routed-foot contrôlés séparément à faible volume. Pas de commit ni push.
+
+## Stabilisation simplifiée précédente — 13 décembre 2026 (historique)
+
+- L’itinéraire affiché se limite à sa géométrie, sa distance et sa durée estimée; le panneau de virages détaillés est retiré.
+- Le guide annonce les états disponibles, expérimentaux et en préparation. La démonstration avancée est désactivée en usage normal et son module est chargé à la demande dans les tests uniquement.
+- Les fonds MapLibre non confirmés partout restent expérimentaux; en repli Leaflet, seul le plan est sélectionnable.
+- Recette ciblée : 19 tests Node et parcours Playwright mobile passent; la fermeture et la libération caméra/Babylon restent vérifiées.
+
+## Stabilisation cartographique et étapes — 13 décembre 2026
+
+- Le départ, jusqu’à trois étapes intermédiaires et la destination peuvent être choisis séparément. Le trajet piéton complet est recalculé après ajout d’un arrêt lorsque le trajet était déjà calculé.
+- La géométrie OSRM utilisée par la progression GPS est séparée des consignes textuelles OSRM. La simulation suit désormais les 115 sommets de son itinéraire piéton local.
+- Le recadrage mobile réserve l’espace aux commandes et à l’attribution; la route garde son trait à halo pendant le zoom et les bascules de fond. Les quatre vues restent accessibles en simulation.
+- La page monument ajoute une carte du repère Tour Eiffel et un lien vers la destination dans AR Navigator. Le lien ne demande pas le GPS et le calcul piéton attend un départ. Le modèle reste illustratif.
+- Recette consolidée après corrections : 23/23 tests Node, 10/10 mutations, parcours navigateur et carte multi-étapes/zoom réussis. Une réserve de chargement des tuiles satellite/hybride est observée au P0 Paris et documentée; le P0 Nice est complètement chargé. Aucun commit ni push dans cette série.
+
 ## Consolidation des tests et livraison — 11 décembre 2026
 
 - `npm test` lance maintenant en une commande les tests unitaires, le fuzz à graine fixe, dix mutations temporaires, les parcours Playwright, les tests 3D avec le GLB, les cas de chargement GLB retardé et les transitions entre pages.

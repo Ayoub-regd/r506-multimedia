@@ -1,6 +1,6 @@
 # AR Navigator — TD5
 
-Application web de guidage piéton du BUT3 Informatique, R506. Leaflet affiche la carte et le trajet. La Géoplateforme IGN recherche des lieux et adresses en France. Le serveur OSRM de FOSSGIS calcule le trajet avec son profil piéton. Babylon.js dessine une flèche 3D au-dessus de la vidéo de la caméra. Une recherche vocale facultative remplit la recherche textuelle et laisse l’utilisateur choisir parmi les résultats.
+Application web pédagogique de navigation piétonne pour le BUT3 Informatique, R506. L’application recherche des lieux avec l’IGN, demande un trajet piéton à OSRM/FOSSGIS et affiche la géométrie, la distance, la durée estimée et les consignes fournies par le service. GPS, orientation, caméra et flèche AR sont conservés. MapLibre propose quatre vues avec Leaflet en secours. La page monument fournit un prototype isolé limité à la Tour Eiffel.
 
 ## Lancement
 
@@ -14,13 +14,15 @@ Ouvrir http://127.0.0.1:8765/. Node.js sert uniquement les fichiers pendant les 
 
 ## Utilisation
 
-Un guide repliable est ouvert au premier chargement de l’application. Il explique les étapes de navigation, les boutons, les permissions et la différence entre le mode réel et la simulation.
+Le guide de démarrage est replié à l’ouverture pour laisser la recherche et la carte accessibles sur les écrans courts. Touchez son titre pour afficher les actions, les permissions et l’état des fonctions.
 
-1. Démarrer le GPS et autoriser la géolocalisation. Le cercle représente l’incertitude signalée par le navigateur, en mètres.
-2. Choisir la destination sur la carte, saisir une adresse/un lieu IGN, ou dire la destination avec « Recherche vocale », puis sélectionner un résultat. La recherche combine les adresses et les points d’intérêt (par exemple un monument); le micro ne démarre qu’après le clic. Si l’API vocale est absente ou refusée, la saisie clavier reste disponible.
-3. Calculer l’itinéraire. Le tracé, la longueur et la durée estimée proviennent d’OSRM. Le bouton de recalcul utilise la dernière position valide.
-4. Activer la boussole ou ouvrir la vue AR. Tenir le téléphone redressé, écran face à soi. Fermer la vue AR coupe la caméra et libère le moteur 3D. Le bouton « Annonces vocales » active SpeechSynthesis à la demande; les messages sont limités aux changements d’état (trajet calculé, écart, approche, arrivée probable), sans consignes de virage.
-5. Pour une présentation sur ordinateur, lancer la démonstration. Le trajet et la position sont fictifs. La démonstration avance automatiquement et propose une pause, une relance et un cap simulé. Elle ne demande ni GPS, ni route publique, ni caméra. Les tuiles et le moteur 3D restent chargés en ligne lorsqu’ils sont accessibles.
+1. « Démarrer le GPS » demande votre position et la permission du navigateur. Le cercle représente l’incertitude signalée, en mètres. « Recentrer » déplace la carte sur votre position sans changer l’itinéraire; « Utiliser le GPS comme départ » insère votre position comme départ. Pour planifier sans GPS, choisissez « Départ » puis placez-le sur la carte ou recherchez-le.
+2. Choisir « Étape intermédiaire » avant d’ajouter un arrêt, puis ajouter une destination. La sélection sur la carte, le formulaire IGN et les résultats vocaux utilisent le rôle choisi. Après ajout d’une étape à un trajet existant, le trajet complet est recalculé une fois. Le recadrage place les jalons dans la zone visible et le tracé à halo reste dessiné après chaque zoom. Déplacez la carte pour inspecter les segments si vous zoomez très près.
+3. Calculer le trajet. La carte montre la géométrie piétonne retournée par OSRM/FOSSGIS, sa distance, sa durée estimée et les consignes d’étapes contenues dans la réponse. Le tracé reste visible au zoom. Recalculer reprend les points choisis.
+4. La boussole et la vue AR sont expérimentales et requièrent un smartphone compatible, HTTPS et les permissions. Fermer la vue AR coupe la caméra et libère le moteur 3D. La recherche vocale et les annonces sont facultatives et dépendent du navigateur.
+5. « Simuler un trajet » parcourt la géométrie OSRM affichée à une vitesse de référence de 1,3 m/s. Choisissez ×1, ×2, ×5 ou ×10, mettez en pause/reprise, puis rejouez. Le temps simulé est séparé de l’estimation de marche. Sans route calculée, l’application utilise l’exemple local de Nice et le signale. Quitter restaure le plan et laisse les capteurs arrêtés.
+
+**États des fonctions :** recherche IGN, itinéraire piéton et plan sont disponibles. La simulation fonctionne sur le trajet ou sur sa fixture locale. GPS, boussole, AR, voix, vues satellite/hybride/3D et modèle du monument sont expérimentaux; leur résultat dépend du navigateur, de l’appareil et des services. Des tuiles IGN manquantes ont été observées à Paris et sur les vues mobiles; la cause n’est pas établie. Si MapLibre/WebGL échoue, Leaflet reste disponible en plan 2D.
 
 Ouvrir **Diagnostic** pour consulter les états du GPS, des capteurs et des services. L’historique conserve 100 événements au maximum et le panneau en affiche les 20 derniers. La copie inclut l’historique sans adresses, coordonnées, flux vidéo ni URL de requête. La case de journalisation coupe les traces de l’application et efface l’historique local en mémoire. Les messages du navigateur et des bibliothèques restent visibles dans leurs outils.
 
@@ -48,26 +50,28 @@ La reconnaissance vocale dépend du navigateur. Celui-ci peut traiter l’audio 
 
 ## Monuments en 3D
 
-La page indépendante [Monuments en 3D](monuments.html) contient un prototype limité à la Tour Eiffel. Il charge à la demande un modèle GLB stylisé de 1,59 Mo, sous licence CC0 1.0, dont le texte de licence et la provenance sont fournis avec l’asset. Le visiteur peut le faire tourner et zoomer. Ce modèle est illustratif, non ancré géographiquement et non exact; la recherche n’interroge pas automatiquement tous les monuments. Le modèle reste hors de la caméra de navigation. La [comparaison technique et l’étude de reconnaissance visuelle](docs/SOURCES.md) expliquent les autres pistes et leurs limites.
+La page indépendante [Monuments en 3D](monuments.html) contient un prototype limité à la Tour Eiffel. Une carte situe le monument et un lien transmet cette destination à la navigation; aucun départ ni GPS n’est choisi automatiquement. Le modèle GLB stylisé de 1,59 Mo, sous licence CC0 1.0, peut tourner et zoomer. Il est illustratif, non géoréférencé et non exact; le catalogue ne recherche pas automatiquement les modèles d’autres monuments. Le modèle reste hors de la caméra de navigation. La [comparaison technique et l’étude de reconnaissance visuelle](docs/SOURCES.md) expliquent les autres pistes et leurs limites.
 
-## Tests reproductibles
+## Vérification ciblée
 
 Depuis PowerShell à la racine du dépôt :
 
 ```powershell
 npm.cmd --prefix TD5/tests ci
-npm.cmd --prefix TD5/tests test
+npm.cmd --prefix TD5/tests run test:finalisation
 ```
 
-`npm test` est la recette consolidée unique : tests unitaires et fuzz (graine fixe), mutations dans des copies temporaires, parcours Playwright standard et avancé, chargement réel du GLB, régression cache/chargements 3D retardés et transitions entre pages. Le runner compte un mutant comme détecté seulement si Node rapporte un `AssertionError`/`ERR_ASSERTION`; une erreur d’exécution ou de lancement fait échouer la recette.
+`test:finalisation` regroupe les tests unitaires de navigation/route/caméra et les scénarios Playwright essentiels, les transitions de ressources, les quatre vues MapLibre avec simulation du trajet calculé, puis le monument sur mobile et ordinateur. Les réponses API et positions Playwright sont simulées; la carte vectorielle/les styles qui ne sont pas interceptés sont chargés réellement. Aucun de ces essais ne remplace un test de téléphone physique.
+
+Pour rejouer seulement les interfaces vocales simulées : `npm.cmd --prefix TD5/tests run test:voix` teste la transcription et le choix manuel; `node TD5/tests/recette-annonces-visuelle.mjs` teste le bouton d’annonces et la synthèse après calcul d’un itinéraire; `node --test TD5/tests/annonces.test.mjs` vérifie les répétitions et l’annulation. Ces parcours interceptent les API et ne testent ni le microphone ni la sortie audio réels.
 
 Le lanceur sert l’application sous le chemin de projet `/r506-multimedia/TD5/`, démarre un serveur HTTP local sur un port libre, lance le navigateur, puis ferme le serveur. Cela contrôle les références relatives utilisées par GitHub Pages sans modifier l’index racine. Aucune fenêtre de serveur séparée ne reste à lancer.
 
 Sous Windows, le lanceur utilise Chrome s’il est installé. Sinon, installez Chromium avec `npx playwright install chromium`. Sur macOS et Linux, cette installation de Chromium est requise.
 
-Pour les calculs seuls, utiliser `node --test navigation.test.mjs`. Les tests navigateur automatisent les services externes par interception, sauf le chargement de Leaflet et le scénario du moteur Babylon.js réel. Les tests de permissions et de flux caméra sont simulés. Le journal de validation détaille les essais en ligne et les vérifications matérielles restantes.
+La recette Playwright utilise des réponses IGN et OSRM fictives, des tuiles interceptées et une position simulée. Elle ne sollicite pas les services publics en charge répétée et ne prouve pas le fonctionnement des capteurs ou de la caméra d’un téléphone. Les commandes et preuves sont dans VALIDATION.md et docs/COMMANDES.md.
 
-Pour lancer séparément une suite durant le développement : `node TD5/tests/lancer.mjs --avance`, `node TD5/tests/lancer.mjs --monument`, `node TD5/tests/lancer.mjs --monument-cible` ou `node TD5/tests/lancer.mjs --transitions-ciblees`. Ces scénarios n’envoient pas de charge répétée à IGN, OSRM ou aux serveurs de tuiles. Les limites des mesures headless sont documentées dans `VALIDATION.md`.
+Les anciens parcours avancés restent disponibles pour un travail ultérieur, mais ne font pas partie de cette recette minimale.
 
 ## Publication GitHub Pages
 

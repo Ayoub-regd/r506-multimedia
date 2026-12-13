@@ -28,7 +28,9 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         code: "Ok",
         routes: [{
             geometry: { type: "LineString", coordinates: [[7.2706, 43.6973], [7.27125, 43.69755], [7.27175, 43.69704]] },
-            distance: 134, duration: 105, legs: [{ steps: [{ mode: "walking" }] }],
+            distance: 134, duration: 105, legs: [{ distance: 134, duration: 105, steps: [
+                { mode: "walking", distance: 134, duration: 105, name: "Voie simulée", maneuver: { type: "depart" } },
+            ] }],
         }],
     };
     const tuile = route => route.fulfill({
@@ -89,7 +91,9 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             urlTrajet = route.request().url();
             return repondreRoute(route);
         });
-        await page.goto(base, { waitUntil: "domcontentloaded" });
+        const urlTest = new URL(base);
+        urlTest.searchParams.set("test", "1");
+        await page.goto(urlTest.href, { waitUntil: "domcontentloaded" });
         await page.locator(".leaflet-container").waitFor({ timeout: 8000 });
         const carte = page.locator("#carte");
         const guide = page.locator("#guide-utilisation");
@@ -109,7 +113,8 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await page.setViewportSize({ width: 390, height: 844 });
         await carte.tap({ position: { x: 90, y: 145 } });
         await carte.tap({ position: { x: 158, y: 195 } });
-        assert(await carte.locator(".leaflet-marker-icon").count() === 1, "Marqueur de destination unique.");
+        const marqueursManuels = await carte.locator(".leaflet-overlay-pane svg path").count();
+        assert(marqueursManuels === 1, `Marqueur vectoriel de destination unique : ${marqueursManuels}; points=${await page.locator("#points-itineraire").innerText()}.`);
         await lire("indication", "Une position récente");
         await cliquer("demarrer");
         await envoyerFixGPS({ latitude: 43.6973, longitude: 7.2706, accuracy: 10 });
@@ -221,8 +226,6 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         }));
         assert(renduHostile.texte.includes("<img") && renduHostile.elements === 0 && renduHostile.execute === null,
             "Les libellés HTML inattendus restent du texte inerte et les coordonnées invalides sont ignorées.");
-        await page.locator("#resultats button").click();
-        assert((await page.locator("#destination").textContent()).includes("<img"), "Le texte reçu reste sélectionnable sans injection DOM.");
         await page.locator("#diagnostic summary").click();
         const logsHostiles = await page.locator("#journal").textContent();
         assert(!logsHostiles.includes("recherche balisage hostile") && !logsHostiles.includes("<img")
@@ -230,21 +233,54 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         resultats.push("IGN/OSRM malformés, coordonnées ignorées, libellé HTML rendu comme texte et diagnostics anonymisés.");
         modeIGN = "normal";
         await page.locator("#diagnostic summary").click();
+        let terminerRecalculAutomatique;
+        const recalculAutomatique = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error("Le recalcul automatique après changement de destination n’a pas démarré.")), 5000);
+            terminerRecalculAutomatique = () => { clearTimeout(timeout); resolve(); };
+        });
+        repondreRoute = route => {
+            terminerRecalculAutomatique?.();
+            terminerRecalculAutomatique = null;
+            return route.fulfill({ json: routeFictive });
+        };
+        await page.locator("#resultats button").click();
+        assert((await page.locator("#destination").textContent()).includes("<img"), "Le texte reçu reste sélectionnable sans injection DOM.");
+        await recalculAutomatique;
+        await lire("statut-trajet", "OSRM/FOSSGIS");
+        await apresLimite();
 
         resultats.push("Résultats IGN, itinéraire piéton simulé, progression, arrivée, recalcul et erreurs NoRoute, HTTP 429 et JSON.");
 
-        await apresLimite();
         let debloquer;
+        let signalerRequeteBloquee;
+        const requeteBloquee = new Promise(resolve => { signalerRequeteBloquee = resolve; });
         repondreRoute = async route => {
-            await new Promise(resolve => { debloquer = resolve; });
+            await new Promise(resolve => { debloquer = resolve; signalerRequeteBloquee(); });
             await route.fulfill({ json: routeFictive }).catch(() => {});
         };
         await cliquer("calculer");
         await lire("statut-trajet", "Calcul");
-        await carte.tap({ position: { x: 138, y: 162 } });
-        await lire("statut-trajet", "Destination choisie");
+        await requeteBloquee;
+        await page.locator("#adresse").fill("destination remplacée pendant le routage");
+        await cliquer("chercher");
+        await page.getByRole("button", { name: "Lieu public B" }).waitFor();
+        await page.getByRole("button", { name: "Lieu public B" }).click();
+        await lire("statut-trajet", "Point ajouté au trajet");
+        let signalerRecalculApresRemplacement;
+        const recalculApresRemplacement = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error("Le nouveau trajet n’a pas été recalculé après le remplacement du point.")), 5000);
+            signalerRecalculApresRemplacement = () => { clearTimeout(timeout); resolve(); };
+        });
+        repondreRoute = route => {
+            signalerRecalculApresRemplacement?.();
+            signalerRecalculApresRemplacement = null;
+            return route.fulfill({ json: routeFictive });
+        };
         debloquer?.();
         assert(await page.locator("#resume-trajet").isHidden(), "L’ancien trajet est supprimé au changement de destination.");
+        await recalculApresRemplacement;
+        await lire("statut-trajet", "OSRM/FOSSGIS");
+        assert(urlTrajet.includes("7.272350,43.696680"), "Le recalcul utilise la destination sélectionnée après la requête obsolète.");
         await apresLimite();
         repondreRoute = route => route.abort("internetdisconnected");
         await cliquer("calculer");
@@ -260,19 +296,31 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await page.locator("#connexion").waitFor({ state: "hidden" });
         resultats.push("Annulation d’une réponse obsolète, panne réseau, hors connexion et JSON invalide.");
 
+        const resumeAvantDemo = await page.locator("#resume-trajet").textContent();
         await cliquer("demo");
         await lire("mode", "Simulation");
-        await lire("statut-trajet", "Tracé fictif");
+        const etatDemo = await page.evaluate(() => window.testAppState());
+        if (etatDemo.routeFictive) await lire("statut-trajet", "Simulation d’un itinéraire piéton local");
+        else await lire("statut-trajet", "Simulation de l’itinéraire piéton calculé · OSRM/FOSSGIS");
         const avant = await page.locator("#indication").textContent();
         await page.waitForFunction(avant => document.querySelector("#indication").textContent !== avant, avant);
+        await page.locator("#mode-cap-demo").selectOption("manuel");
         await page.locator("#cap-demo").fill("359");
         await lire("direction", "téléphone 359°");
         await cliquer("pause-demo");
         await cliquer("rejouer");
-        await lire("indication", "Arrivée probable", 15000);
+        const progressionFin = await page.evaluate(() => {
+            const fin = window.testAppState().longueurMetres;
+            window.testDemoProgressTo(fin);
+            return window.testDemoProgressTo(fin);
+        });
+        assert(progressionFin > 0, "Le banc amène la simulation à la fin de sa géométrie locale.");
+        await lire("indication", "Arrivée probable");
         await cliquer("demo");
         await lire("mode", "Mode réel");
-        assert(await page.locator("#resume-trajet").isHidden(), "Le tracé fictif doit disparaître.");
+        assert(await page.locator("#resume-trajet").isVisible()
+            && await page.locator("#resume-trajet").textContent() === resumeAvantDemo,
+        "Le trajet présent en mode réel est restauré après la simulation.");
         await page.locator("#diagnostic summary").click();
         await lire("journal", "[NAVIGATION]");
         const logs = await page.locator("#journal").textContent();
@@ -284,7 +332,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             "La copie de l’historique doit aussi être expurgée.");
         await cliquer("activer-logs");
         assert((await page.locator("#journal").textContent()) === "", "La désactivation vide les logs.");
-        resultats.push("Démonstration, cap simulé, pause, rejouer, arrivée, sortie, diagnostics expurgés.");
+        resultats.push("Simulation de route ou exemple local, cap simulé, pause, replay, arrivée, sortie, diagnostics expurgés.");
     } finally {
         await contexte.close();
     }
@@ -482,7 +530,8 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         assert(texteRequete === "Tour Eiffel", "Le texte reconnu est transmis au géocodeur IGN.");
         assert(indexRequeteVocale.includes("address") && indexRequeteVocale.includes("poi"),
             "La recherche consulte les adresses et l’index IGN des points d’intérêt.");
-        assert((await rechercheVocale.locator("#destination").textContent()).includes("Touchez la carte"),
+        const destinationAvantChoixVocal = await rechercheVocale.locator("#destination").textContent();
+        assert(destinationAvantChoixVocal.includes("Aucune destination choisie") && !destinationAvantChoixVocal.includes("Tour Eiffel"),
             "La voix affiche des résultats sans sélectionner automatiquement une destination.");
         await rechercheVocale.getByRole("button", { name: /Tour Eiffel · Paris · monument/ }).click();
         assert((await rechercheVocale.locator("#destination").textContent()).includes("Tour Eiffel · Paris · monument"),
@@ -593,7 +642,9 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             code: "Ok",
             routes: [{ geometry: { type: "LineString", coordinates: [
                 [7.2706, 43.6973], [7.27125, 43.69755], [7.27175, 43.6974],
-            ] }, distance: 134, duration: 105 }],
+            ] }, distance: 134, duration: 105, legs: [{ distance: 134, duration: 105, steps: [
+                { mode: "walking", distance: 134, duration: 105, name: "Voie simulée", maneuver: { type: "depart" } },
+            ] }] }],
         } }));
         const terminaison = await finRoute.newPage();
         terminaison.on("pageerror", erreur => erreurs.push(erreur.message));

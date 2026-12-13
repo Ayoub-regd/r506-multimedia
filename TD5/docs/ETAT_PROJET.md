@@ -1,5 +1,31 @@
 # État du projet
 
+## Stabilisation fonctionnelle et cartographie — 13 décembre 2026
+
+Le travail reste local, limité à TD5. Le calcul piéton conserve la géométrie OSRM, la distance, la durée et les étapes textuelles reçues. La simulation suit la route calculée; sans trajet, elle signale clairement l’exemple hors ligne de Nice. En sortie, le plan est restauré et le GPS/capteur ne redémarre pas seul. Le guide explique maintenant ces actions.
+
+MapLibre 6.22.0 garde les quatre vues dans une instance avec route et points partagés; Leaflet reste le repli 2D. Le plan et la vue inclinée 3D ont été observés chargés. Satellite/hybride affichent les orthophotos IGN, mais leurs états de chargement restent incomplets sur les tests mobiles et une tuile blanche est observée à Paris. Ces vues restent expérimentales et sont signalées dans l’interface.
+
+La page Tour Eiffel présente carte et modèle côte à côte sur ordinateur, empilés sur mobile. Le GLB reste une illustration isolée, sans ancrage spatial. Les mesures d’interface Playwright confirment 857 px pour la carte, 503 px pour le modèle à 1440 × 950 px, sans débordement horizontal.
+
+Recette consolidée `npm.cmd --prefix TD5/tests run test:finalisation` : 19/19 tests Node, scénarios Playwright essentiels, transitions de ressources, MapLibre quatre vues/simulation et prototype monument mobile/bureau réussis, stderr vide, code 0. Un appel réel à IGN et un à routed-foot ont aussi répondu HTTP 200; les chiffres détaillés figurent dans `VALIDATION.md`. Les essais physiques GPS, boussole, caméra et audio restent à faire sur un smartphone.
+
+L’archive antérieure ID `14z_zHqdT9E8hzFvUWzLt8v5KBZJfO-r8` est conservée et ne doit pas être remplacée. L’archive de clôture est un fichier distinct, ID `1yommHq_rGQapE7PCQujOuI3lrXXRtCF8`, disponible à https://drive.google.com/file/d/1yommHq_rGQapE7PCQujOuI3lrXXRtCF8/view?usp=drivesdk. La taille et l’empreinte SHA-256 de la version finale sont communiquées hors du ZIP dans le bilan.
+
+## Version simplifiée précédente — historique
+
+La livraison simplifiée du 13 décembre avait désactivé la simulation en usage normal et retiré la liste des indications; ces décisions sont remplacées par l’état décrit au début de ce document. Son archive Drive est conservée. Les logs de cette série restent sous `logs/raw/` et sont exclus de Git.
+
+## État précédent avant simplification — 13 décembre 2026 (historique)
+
+Référence de travail vérifiée au début : branche `main`, `HEAD=origin/main=2f941b82cddb6c93522bdffc19e9ff8ea1057f1e`. Cette campagne n’a créé aucun commit ni push. Les modifications restent dans `TD5/`; TD1–TD4 et les fichiers racine n’ont pas été modifiés.
+
+Le trajet accepte un départ, jusqu’à trois étapes et une destination; l’ajout d’un point à un trajet existant déclenche un recalcul piéton. Les traits contrastés et le recadrage avec marges mobiles gardent le trajet visible au zoom. La démonstration Nice suit 115 sommets enregistrés et la carte conserve le trajet dans ses quatre vues. Le guide de démarrage explique les boutons « Démarrer le GPS » et « Recentrer ».
+
+Recette finale `npm.cmd --prefix TD5/tests test` : code 0, stderr vide, 23/23 tests Node et fuzz, 10/10 mutations, parcours navigateur standard/avancé, cartographie, monument et transitions réussis. Une réserve non attribuée demeure au P0 Paris : MapLibre a reçu 23 réponses IGN HTTP 200 et affiché l’orthophoto, mais signalait encore les états de tuiles non chargées dans les vues satellite/hybride après 12 s; détail dans `VALIDATION.md` et `docs/preuves/TD5-20261213-CARTOGRAPHIE-IMAGES.txt`.
+
+L’archive 14 de cette campagne est conservée dans le dossier Drive TD5. Son lien, son SHA-256 et sa taille sont communiqués dans le bilan externe afin de ne pas faire entrer son empreinte dans son propre contenu. Les vérifications GPS, boussole, caméra arrière, synthèse vocale et performances réelles restent à faire sur un smartphone physique. WebKit Playwright n’est pas Safari iOS.
+
 ## État vérifié à la clôture — 12 décembre 2026
 
 Révision : ea32744a1b79e45b4fb83de25266623586345eb7; main et origin/main sont alignées. GitHub Pages sert dix ressources dont les SHA-256 correspondent aux fichiers locaux, et son parcours Playwright passe. Unitaires/fuzz : 16/16; mutations : 10/10; suites navigateur, 3D, transitions et matrice : code 0.
@@ -35,3 +61,15 @@ La commande `npm.cmd --prefix TD5/tests test` couvre unitaires, fuzz, mutations,
 ## Correctifs caméra du 12 décembre 2026
 
 Les deux anomalies caméra reproduites par l’audit indépendant sont corrigées dans `ar.js` : le cycle de vie du listener de visibilité est maintenant lié à la session caméra, et une lecture vidéo obsolète ne peut plus détacher le flux courant. Deux régressions permanentes couvrent ces cas. Le script indépendant inchangé donne `DEFECTS=0`, et la recette consolidée exécutée une fois après correction passe avec 18/18 tests et code 0. L’extrait avant/après publiable est dans `docs/preuves/TD5-20261212-CAMERA-REGRESSION.txt`; détails et limites figurent dans `docs/JOURNAL.md`, `docs/COMMANDES.md` et `VALIDATION.md`. L’archive 13 est dans le dossier Drive TD5.
+
+## Archive 14 antérieure — 13 décembre 2026 (historique)
+
+Une archive antérieure a été déposée et actualisée pendant une campagne précédente, sous l’ID `14z_zHqdT9E8hzFvUWzLt8v5KBZJfO-r8`. Elle reste conservée. La clôture actuelle produit une archive distincte, référencée au début de ce document après vérification Drive. Les résultats T01–T23 et les limites sont dans `VALIDATION.md`.
+
+## État après simplification et preuve de route — 13 décembre 2026
+
+La version locale conserve la recherche IGN, le GPS et sa précision, le calcul piéton FOSSGIS, la carte, l’orientation et la flèche AR. MapLibre garde les quatre vues avec réserve explicite sur le chargement satellite/hybride; Leaflet reste le repli. La simulation et l’aperçu 3D du monument restent des options séparées, clairement signalées. Aucun changement de code applicatif n’a été nécessaire pour cette vérification ciblée.
+
+Un calcul public routed-foot à trois jalons UNPI 06 Nice → Jardin Albert 1er → Musée de la Photographie Charles Nègre a répondu `Ok` en profil piéton : 1 700,8 m, durée estimée 1 366,4 s, 23 consignes, 115 sommets. Dans Chromium, l’ajout de Jardin a déclenché le recalcul; toute la route tient dans le cadre initial. Après zoom, le tracé reste dessiné et la géométrie reste chargée, mais seule la partie située dans le viewport est visible. Les deux captures et la distinction entre réponses réelles et requêtes simulées sont dans `docs/preuves/TD5-20261213-CARTOGRAPHIE-IMAGES.txt`. Ce contrôle est un test de navigateur de bureau, pas un essai smartphone.
+
+Le travail reste local, limité à TD5, sans commit ni push. Les essais physiques GPS, boussole, caméra arrière, orientation paysage et audio demeurent à effectuer sur téléphone. L’archive 14 de cette campagne conserve l’ID Drive `1yommHq_rGQapE7PCQujOuI3lrXXRtCF8`; son contenu est actualisé après la dernière preuve. Le reçu de taille et d’empreinte reste externe au ZIP dans `logs/raw/drive-archive14-route-etape-final.json`.

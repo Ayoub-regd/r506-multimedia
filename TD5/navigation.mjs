@@ -16,6 +16,65 @@ export function depuisGeoJSON(coordonnees) {
     return pointValide(point) ? point : null;
 }
 
+export function analyserRoutePietonne(data, pointsDemandes) {
+    if (!Array.isArray(pointsDemandes) || pointsDemandes.length < 2
+        || pointsDemandes.some(point => !pointValide(point))) throw new Error("Points de trajet invalides.");
+    if (data?.code === "NoRoute" || data?.code === "NoSegment") throw new Error("Aucun itinéraire piéton trouvé.");
+    const route = data?.code === "Ok" ? data.routes?.[0] : null;
+    const coordonnees = route?.geometry?.type === "LineString" ? route.geometry.coordinates : null;
+    const points = Array.isArray(coordonnees) ? coordonnees.map(depuisGeoJSON) : [];
+    if (points.length < 2 || points.some(point => !point)
+        || !Number.isFinite(route.distance) || route.distance <= 0
+        || !Number.isFinite(route.duration) || route.duration < 0) {
+        throw new Error("Format d’itinéraire inattendu.");
+    }
+
+    if (Array.isArray(data.waypoints)) {
+        if (data.waypoints.length !== pointsDemandes.length) throw new Error("Les points intermédiaires reçus ne correspondent pas à la demande.");
+        const accroches = [];
+        for (let i = 0; i < data.waypoints.length; i++) {
+            const lieu = depuisGeoJSON(data.waypoints[i]?.location);
+            const ecart = Number(data.waypoints[i]?.distance);
+            if (!lieu || !Number.isFinite(ecart) || ecart < 0) throw new Error("Accrochage OSRM invalide.");
+            if (ecart > 1000) throw new Error("Un point demandé se trouve à plus d’un kilomètre du réseau piéton. Ajustez le point.");
+            const ecartCalcule = distance(pointsDemandes[i], lieu);
+            if (Math.abs(ecartCalcule - ecart) > Math.max(100, ecart * 0.1)) {
+                throw new Error("Ordre latitude/longitude ou distance d’accrochage incohérent.");
+            }
+            accroches.push(lieu);
+        }
+        if (distance(points[0], accroches[0]) > 50 || distance(points.at(-1), accroches.at(-1)) > 50) {
+            throw new Error("Les extrémités de la géométrie OSRM ne correspondent pas aux points demandés.");
+        }
+    }
+
+    if (!Array.isArray(route.legs) || route.legs.length !== pointsDemandes.length - 1) {
+        throw new Error("Détails OSRM incomplets pour les points intermédiaires demandés.");
+    }
+    const instructions = [];
+    for (const leg of route.legs) {
+        if (!Number.isFinite(leg?.distance) || leg.distance < 0
+            || !Number.isFinite(leg?.duration) || leg.duration < 0 || !Array.isArray(leg.steps) || !leg.steps.length) {
+            throw new Error("Détails d’étape OSRM invalides.");
+        }
+        for (const step of leg.steps) {
+            if (step?.mode !== "walking") throw new Error("Le serveur ne confirme pas que chaque étape est à pied.");
+            if (!Number.isFinite(step?.distance) || step.distance < 0
+                || !Number.isFinite(step?.duration) || step.duration < 0) throw new Error("Étape OSRM invalide.");
+            const maneuver = step.maneuver;
+            instructions.push({
+                nom: typeof step.name === "string" && step.name.trim() ? step.name.trim() : "Voie sans nom",
+                distance: step.distance,
+                duree: step.duration,
+                type: typeof maneuver?.type === "string" ? maneuver.type : "continue",
+                direction: typeof maneuver?.modifier === "string" ? maneuver.modifier : "",
+                mode: step.mode,
+            });
+        }
+    }
+    return { points, distance: route.distance, duree: route.duration, instructions };
+}
+
 export function distance(a, b) {
     const dLat = radians(b.lat - a.lat);
     const dLng = radians(angleRelatif(b.lng, a.lng));

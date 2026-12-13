@@ -1,7 +1,11 @@
+import { creerCarte } from "./carte.mjs";
+
 const $ = id => document.getElementById(id);
 const catalogue = [{
     nom: "Tour Eiffel",
     lieu: "Paris, France",
+    lat: 48.858264,
+    lng: 2.29424,
     clefs: ["tour eiffel", "eiffel tower", "la tour eiffel"],
     fichier: "./assets/eiffel-tower-light.glb",
 }];
@@ -16,6 +20,7 @@ let camera = null;
 let boucle = null;
 let boucleActive = false;
 let modeleAffiche = false;
+let carteMonument = null;
 
 function normaliser(texte) {
     return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR").trim();
@@ -35,6 +40,42 @@ function chargerScript(url) {
         script.onerror = () => { script.remove(); reject(new Error("Bibliothèque 3D indisponible.")); };
         document.head.append(script);
     });
+}
+
+function preparerLienItineraire(monument) {
+    const url = new URL("./index.html", location.href);
+    url.searchParams.set("destination", monument.nom);
+    url.searchParams.set("lat", String(monument.lat));
+    url.searchParams.set("lng", String(monument.lng));
+    $("itineraire-monument").href = url.href;
+    $("itineraire-monument").textContent = `Préparer un itinéraire vers ${monument.nom}`;
+}
+
+async function initialiserCarteMonument() {
+    const monument = catalogue[0];
+    const point = { lat: monument.lat, lng: monument.lng, role: "destination", nom: monument.nom };
+    preparerLienItineraire(monument);
+    try {
+        carteMonument = await creerCarte({
+            element: $("carte-monument"),
+            centre: point,
+            journaliser: (categorie, niveau, message) => console[niveau](`[${categorie}] ${message}`),
+            onSelection: () => {},
+        });
+        carteMonument.setPoints([point]);
+        carteMonument.setView(point, 16);
+        if (new URLSearchParams(location.search).get("test") === "1") {
+            window.testMonumentMapState = () => carteMonument?.state();
+        }
+        const estLeaflet = carteMonument.moteur.startsWith("Leaflet");
+        for (const option of $("vue-monument").options) option.disabled = estLeaflet && option.value !== "plan";
+        $("statut-carte-monument").textContent = estLeaflet
+            ? "Carte 2D Leaflet disponible; les vues IGN et 3D sont indisponibles."
+            : "Tour Eiffel localisée. Satellite, hybride et plan incliné sont expérimentaux; des tuiles IGN peuvent manquer.";
+    } catch {
+        $("statut-carte-monument").textContent = "Carte indisponible. Le prototype 3D reste utilisable.";
+        console.error("[MAP] Carte du monument indisponible.");
+    }
 }
 
 function chargerBabylon() {
@@ -178,6 +219,19 @@ $("recherche-monument").addEventListener("submit", event => {
     event.preventDefault();
     afficherResultats($("requete").value);
 });
+$("vue-monument").addEventListener("change", async () => {
+    if (!carteMonument) return;
+    const mode = $("vue-monument").value;
+    const disponible = await carteMonument.setMode(mode);
+    if (!disponible) {
+        $("vue-monument").value = "plan";
+        $("statut-carte-monument").textContent = "Seul le plan est disponible avec la carte de secours Leaflet.";
+        return;
+    }
+    $("statut-carte-monument").textContent = mode === "satellite" || mode === "hybride"
+        ? "Fond orthophotographique IGN expérimental; le repère est conservé, mais certaines tuiles peuvent manquer."
+        : "Repère du monument et attribution conservés sur la carte.";
+});
 $("tourner-gauche").addEventListener("click", () => { if (camera) camera.alpha -= .28; });
 $("tourner-droite").addEventListener("click", () => { if (camera) camera.alpha += .28; });
 $("zoom-moins").addEventListener("click", () => { if (camera) camera.radius = Math.min(camera.upperRadiusLimit, camera.radius * 1.18); });
@@ -197,3 +251,4 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 window.addEventListener("pagehide", () => { generation++; libererScene(); });
+initialiserCarteMonument();

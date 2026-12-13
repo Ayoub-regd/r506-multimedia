@@ -1,8 +1,11 @@
 # Sources et étude de faisabilité
 
-Sources consultées le 11 décembre 2026. Les réponses d’API réellement observées sont consignées séparément dans `JOURNAL.md`; une documentation décrit un service, elle ne prouve pas sa disponibilité future.
+Sources consultées les 11–13 décembre 2026. Les réponses d’API réellement observées sont consignées séparément dans `JOURNAL.md`; une documentation décrit un service, elle ne prouve pas sa disponibilité future.
 
 ## APIs utilisées
+
+- **Carte vectorielle** — [Documentation officielle MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/API/) pour la version épinglée 6.22.0; [PaddingOptions](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/PaddingOptions/) confirme que `fitBounds` accepte des marges en pixels par côté. Le recadrage mobile réserve davantage d’espace aux boutons et à l’attribution de carte pour garder les jalons et la ligne hors de leur superposition. [OpenFreeMap — démarrage rapide](https://openfreemap.org/quick_start/) fournit le style vectoriel Liberty utilisé par le prototype. La couche orthophoto est fournie séparément par l’IGN.
+- **Repère Tour Eiffel** — une requête de faible volume au [géocodeur IGN, index POI](https://data.geopf.fr/geocodage/search?q=Tour%20Eiffel&index=poi&limit=5) a répondu HTTP 200 avec cinq géométries; le premier point observé est longitude 2.29424, latitude 48.858264. Le champ `label` était vide dans la sortie inspectée, donc le nom affiché vient du catalogue local; le point sert uniquement à situer approximativement le monument et ne géoréférence pas le GLB.
 
 - **Géocodage IGN / Géoplateforme** — [Guide officiel du géocodage](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/) et [endpoint de recherche POI](https://data.geopf.fr/geocodage/search?q=Tour%20Eiffel&index=poi&limit=5). La documentation indique que les lieux nommés viennent des POI de la BD TOPO® et accepte `index=poi`. Pour chaque saisie, l’application interroge en parallèle l’index par défaut des adresses et l’index `poi`, avec `limit=5` sur chacun; elle fusionne, classe, déduplique et affiche jusqu’à cinq choix. Un échec partiel conserve les résultats de l’autre index. La limite IGN est de 50 requêtes/s par adresse IP; l’interface limite l’action de recherche à une fois par seconde (au plus deux appels par action).
 - **OSRM** — [API HTTP officielle](https://project-osrm.org/docs/v26.4.0/http#route-service) décrit le service `route`, l’ordre longitude/latitude et les réponses route/steps. La documentation précise qu’un profil est choisi dans l’URL, mais qu’il représente le profil de transport avec lequel le graphe a été préparé.
@@ -17,7 +20,7 @@ Sources consultées le 11 décembre 2026. Les réponses d’API réellement obse
 
 ## Étude — modèles de monuments 3D
 
-**Conclusion de l’étude :** la recherche IGN trouve les lieux, tandis que le rendu d’un monument requiert un modèle distinct. Un prototype isolé est livré dans `monuments.html`; il contient une représentation stylisée de la Tour Eiffel, sélectionnable dans un petit catalogue local. Il s’agit d’un aperçu interactif, pas d’une reproduction cadastrale ou d’un objet posé dans la caméra de navigation.
+**Conclusion de l’étude :** la recherche IGN trouve les lieux, tandis que le rendu d’un monument requiert un modèle distinct. Un prototype isolé est livré dans `monuments.html`; il combine une carte du repère public, un lien vers la destination dans l’application et une représentation stylisée de la Tour Eiffel dans un petit catalogue local. Il s’agit d’un aperçu interactif, pas d’une reproduction cadastrale ou d’un objet posé dans la caméra de navigation.
 
 | Piste | Ce qu’elle apporte | Limite pour un monument détaillé |
 |---|---|---|

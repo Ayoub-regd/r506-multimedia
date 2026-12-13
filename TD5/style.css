@@ -15,8 +15,9 @@ header p { color: #355a57; }
 .guidage, .carte-panel, form { display: grid; align-content: start; gap: .7rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .recherche { flex-wrap: nowrap; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button, input[type="search"] { min-height: 44px; padding: .4rem .65rem; border: 1px solid var(--trait); border-radius: .55rem; background: white; color: inherit; }
+select { width: 100%; min-height: 44px; padding: .4rem .65rem; border: 1px solid var(--trait); border-radius: .55rem; background: white; color: inherit; }
 button { cursor: pointer; font-weight: 600; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .58; cursor: default; }
@@ -30,8 +31,19 @@ input[type="search"] { flex: 1; min-width: 0; }
 #note-voix { color: #355a57; font-size: .82rem; }
 #carte .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 #carte .leaflet-control-zoom a:first-child { border-bottom-width: 1px; }
+#carte .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+#carte .maplibregl-ctrl-attrib { max-width: min(85vw, 24rem); font-size: .68rem; }
+#carte .maplibregl-ctrl-logo { margin: 0 0 4px 4px; }
 #annonces-statut { color: #355a57; font-size: .85rem; }
 #carte { height: clamp(18rem, 57vh, 37rem); background: #dceae6; border-radius: .7rem; z-index: 0; }
+#points-itineraire { padding-left: 1.5rem; margin: 0; display: grid; gap: .35rem; }
+#points-itineraire li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+#points-itineraire button { min-height: 40px; padding: .25rem .55rem; }
+.etapes-itineraire { display: grid; gap: .45rem; margin: 0; padding-left: 1.6rem; }
+.etapes-itineraire li { padding: .4rem .55rem; border-left: 2px solid #b7cfca; }
+.etapes-itineraire li span { overflow-wrap: anywhere; }
+.etapes-itineraire li small { display: block; color: #355a57; }
+#titre-etapes { font-size: 1rem; }
 .correction { font-size: .85rem; color: var(--accent); }
 .resume-trajet { padding: .5rem .65rem; border-radius: .55rem; background: #e0f0eb; font-weight: 650; }
 .fin-trajet { padding: .55rem .7rem; border-radius: .55rem; background: #fff3d4; color: #594100; font-size: .9rem; }
@@ -43,13 +55,15 @@ input[type="search"] { flex: 1; min-width: 0; }
 #commandes-demo { display: grid; gap: .5rem; padding: .6rem; background: #fff3d4; border-radius: .55rem; }
 details { margin-top: 1rem; }
 details.guide { margin: 0 0 1rem; border-color: #8ebeb3; }
-summary { font-weight: 700; cursor: pointer; }
+summary { min-height: 44px; padding: .4rem 0; font-weight: 700; cursor: pointer; }
 details.guide[open] summary { margin-bottom: .7rem; }
 .guide-contenu { display: grid; gap: .65rem; }
 .guide-etapes { display: grid; gap: .5rem; margin: 0; padding-left: 1.35rem; }
 .guide-note { padding: .55rem .7rem; border-radius: .55rem; background: #eaf3f1; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; }
 dd { margin: 0; overflow-wrap: anywhere; }
+#diagnostic > label { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
+#activer-logs { width: 20px; height: 20px; margin: 0; flex: 0 0 20px; accent-color: var(--accent); }
 pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; background: #eaf3f1; padding: .6rem; }
 #vue-ar { padding: 0; border: 0; margin: 0; max-width: none; max-height: none; width: 100%; height: 100dvh; color: white; background: radial-gradient(circle, #284b4b, #111e25); overflow: hidden; }
 #video, #canvas-ar, .ar-contenu { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -62,4 +76,20 @@ pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; background: #eaf
 #fleche-ar { position: absolute; top: 50%; left: calc(50% - 1.5rem); margin-top: -2.3rem; background: #4df3ba; }
 @media (max-width: 730px) { .navigation { grid-template-columns: minmax(0, 1fr); } #carte { height: clamp(15rem, 43vh, 28rem); } }
 @media (max-width: 520px) { .recherche { flex-wrap: wrap; } .recherche input { flex-basis: 100%; } .recherche button { flex: 1; } }
-@media (max-width: 360px) { .recherche { flex-wrap: wrap; } .recherche input { flex-basis: 100%; } }
+@media (max-width: 360px) {
+    header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem; }
+    header > div { grid-column: 1 / -1; }
+    header .lien-monument { grid-column: 1; justify-self: start; max-width: 100%; min-width: 0; }
+    header .mode { grid-column: 2; justify-self: end; }
+    .recherche { flex-wrap: wrap; }
+    .recherche input { flex-basis: 100%; }
+    .recherche button { min-width: 0; padding-inline: .35rem; font-size: .9rem; }
+}
+@media (orientation: landscape) and (min-width: 731px) and (max-height: 520px) {
+    main { padding: .5rem; }
+    header { margin-bottom: .45rem; }
+    details.guide { margin-bottom: .45rem; }
+    .navigation { gap: .6rem; }
+    .carte-panel, .guidage { gap: .45rem; padding: .65rem; }
+    #carte { order: -1; height: 10rem; }
+}

@@ -1,0 +1,29 @@
+# Cartographie, simulation et prototype monument — 13 décembre 2026
+
+Les captures ont été produites dans Chromium 158.0.8127.108. Les vues marquées mobile sont une émulation Playwright de 390 × 844, pas un téléphone physique. Les fonds et tuiles ont été demandés aux services publics; les traits et routes des tests sont des géométries de démonstration ou des réponses OSRM simulées.
+
+## MapLibre — vues, villes et écrans
+
+- Nice, bureau : `TD5-20261213-NICE-P0-DESKTOP-{PLAN,SATELLITE,HYBRIDE,3D}.png`. Le test P0 précédent a conservé le centre, la route et les couches dans les quatre vues; 24 tuiles IGN ont répondu HTTP 200, zéro erreur navigateur, états style/tiles/imagerie terminés. La vue 3D a interrogé 469 bâtiments extrudés dans le viewport. Sortie brute : `logs/raw/maplibre-p0.stdout.txt`, code 0.
+- Paris, bureau : `TD5-20261213-PARIS-P0-{PLAN,SATELLITE,HYBRIDE,3D}.png`. 23 réponses IGN HTTP 200, zéro erreur navigateur, route et point conservés. Après l’attente plafonnée à 12 s, `styleLoaded`, `tilesLoaded` et `imageryLoaded` restent faux dans satellite/hybride; une tuile blanche est visible. Cause non établie. Sortie : `logs/raw/maplibre-p0-paris-observe.stdout.txt`, code 0.
+- Nice, mobile : `TD5-20261213-NICE-P0-MOBILE-{PLAN,SATELLITE,HYBRIDE,3D}.png`. Commande `node TD5/tests/cartographie-p0-reel.mjs --mobile`, sortie `logs/raw/stabilisation-p0-nice-mobile.stdout.txt`, stderr vide, code 0. Huit réponses IGN HTTP 200, aucune erreur navigateur, route/point et centre conservés dans les quatre vues. Plan et 3D terminent leur chargement; 224 bâtiments extrudés ont été interrogés en 3D. Les images satellite/hybride sont visibles mais les états de fin de chargement restent faux après l’attente bornée; des bandes de tuiles manquantes subsistent.
+
+Les vues sont donc maintenues pour exploration avec avertissement expérimental. Le plan reste la vue fiable et Leaflet reste le repli sans MapLibre/WebGL. Une réponse HTTP 200 ne garantit pas qu’une image de tuile contienne des pixels cartographiques utiles.
+
+## Simulation de route
+
+- `TD5-20261213-SIMULATION-ROUTE-MOBILE.png` montre le tracé et les points dans MapLibre pendant une simulation Playwright. La géométrie provient d’une réponse OSRM simulée; ce n’est ni une capture de position réelle ni une route de service en direct.
+- La recette vérifie séparément les instructions, distance/durée, déplacement sur la géométrie, arrêt/reprise, restauration du plan, absence de nouvel appel de routage et absence de redémarrage du GPS.
+
+## Prototype Tour Eiffel
+
+- `TD5-20261213-MONUMENT-MOBILE.png` et `TD5-20261213-MONUMENT-BUREAU.png` montrent la carte du repère, le lien vers la navigation et le modèle GLB interactif chargé. La disposition mesurée à 1440 × 950 px place carte (857 px) et modèle (503 px) côte à côte sans débordement horizontal; sur mobile la page est empilée.
+- Le GLB stylisé CC0 est un aperçu indépendant et non géoréférencé. Les tests vérifient son chargement, les contrôles de rotation/zoom, la reprise après arrière-plan, les réponses de chargement différées et une seule boucle de rendu. Ils ne mesurent pas la fluidité ni la mémoire GPU d’un téléphone.
+
+Les stdout/stderr complets et codes de sortie sont sous `logs/raw/`, exclus de Git et de l’archive. Les résumés reproductibles et les limites figurent dans `VALIDATION.md` et `docs/COMMANDES.md`.
+
+## Route réelle à trois jalons et zoom — preuve complémentaire
+
+`TD5-20261213-NICE-ROUTE-ETAPE-OSRM-REEL-DESKTOP.png` et `TD5-20261213-NICE-ROUTE-ETAPE-OSRM-REEL-ZOOM-DESKTOP.png` montrent la géométrie complète, puis le tracé après un zoom, sur la carte MapLibre. Le parcours du navigateur utilise les trois points publics UNPI 06 Nice → Jardin Albert 1er → Musée de la Photographie Charles Nègre. Une requête unique au serveur FOSSGIS `routed-foot` a rendu HTTP 200, `code=Ok`, profil `walking`, 1 700,8 m, durée estimée 1 366,4 s, 23 consignes et 115 sommets. Le navigateur a d’abord planifié deux points, puis l’ajout de Jardin a déclenché une seconde requête interceptée avec cette réponse réelle. Les réponses géocodage du navigateur étaient simulées à partir des coordonnées de démonstration déjà vérifiées par IGN; les tuiles de fond MapLibre/OpenStreetMap ont été chargées dans Chromium 158, viewport bureau 1440 × 900. Le contrôle observe trois jalons, 115 sommets conservés, route visible, zoom 15,18 → 16,17 et aucune erreur JavaScript. Cette preuve navigateur n’est pas un essai sur téléphone.
+
+La première capture montre le parcours complet dans le cadre. Après zoom, seule la portion située dans le viewport est visible, comme attendu; la couche et toute la géométrie restent présentes. Le précédent fichier `TD5-20261213-NICE-ROUTE-ETAPE-ZOOM-MOBILE.png` reste une preuve distincte : son itinéraire est simulé et son nom ne signifie pas que les données de route étaient réelles.
