@@ -204,3 +204,7 @@ Les parcours réussis ci-dessus ont remonté zéro `pageerror`. `npm.cmd --prefi
 Les annonces de navigation ont été vérifiées séparément avec `SpeechSynthesis` simulé : le bouton active/désactive son état accessible, le calcul affiche un itinéraire piéton et déclenche une annonce française unique, puis la désactivation annule la lecture. `node TD5/tests/recette-annonces-visuelle.mjs` passe, code 0; capture relue : `docs/preuves/TD5-ANNONCES-SIMULEES-20261213193305.png`. La sortie audio réelle reste à vérifier sur un appareil.
 
 Le test unitaire ciblé `node --test TD5/tests/annonces.test.mjs` passe aussi, 3/3 : muet par défaut, pas de répétition sur 500 états GPS, erreur tardive isolée, annulation à la désactivation et repli sans API.
+
+## Incident de feuille CSS publiée — 14 décembre 2026
+
+La capture mobile a révélé une page non stylée. Contrôle HTTP de `https://ayoub-regd.github.io/r506-multimedia/TD5/style.css` : 200, `Content-Type: text/css`, longueur 0. Le fichier du commit `fd271ed68413eb145d92c1311d4a8c281bb023d5` faisait 7 220 octets; Raw GitHub renvoyait également 7 220 octets. Chromium confirmait 0 règle CSS appliquée. Le fichier principal est renommé `navigator.css` pour changer l’URL publiée. La validation attend le redéploiement et vérifiera le contenu HTTP et les styles calculés sur un viewport mobile; le succès du build Pages seul n’a pas détecté l’anomalie.

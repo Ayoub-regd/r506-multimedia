@@ -343,3 +343,25 @@ La largeur documentaire correspond au viewport, aucune cible tactile active ne p
 ```
 
 Le test clique sur « Recentrer » puis « Utiliser le GPS comme départ », compare le centre de la carte au fix et vérifie le recalcul simulé unique. Le mock de géolocalisation et le serveur routed-foot sont interceptés; ce résultat ne valide pas un capteur matériel. Le lanceur n’expose pas stdout/stderr séparément; le code retour ci-dessus est celui rapporté après exécution.
+
+## Défaut de publication de la feuille CSS — 14 décembre 2026
+
+**Symptôme et reproduction.** La capture du téléphone montre le HTML sans mise en forme. L’URL publique de `style.css` répond HTTP 200 mais renvoie 0 octet. La copie locale et le blob Git contiennent 7 220 octets; `raw.githubusercontent.com` sert 7 220 octets. `monuments.css` est servi avec 3 367 octets. Un paramètre de cache ne corrige pas la réponse vide, donc un cache local du téléphone n’explique pas seul le défaut.
+
+**Commandes, sorties et codes.**
+
+```text
+Invoke-WebRequest -Uri 'https://ayoub-regd.github.io/r506-multimedia/TD5/style.css' -TimeoutSec 20
+stdout: HTTP=200; Content-Type=text/css; charset=utf-8; LENGTH=0; RAW=0; ETag="6b1f28e0-0"
+stderr: vide
+code: 0
+
+Get-Item TD5\style.css; git cat-file -s HEAD:TD5/style.css; Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/ayoub-regd/r506-multimedia/main/TD5/style.css'
+stdout: local=7220 octets; blob HEAD=7220 octets; blob=f099aac35825b1951ea86fc1910b2ffff4a7cc2a; Raw GitHub HTTP=200, 7220 octets
+stderr: vide
+code: 0
+```
+
+Dans Chromium, la feuille `style.css` était chargée avec 0 règle; le corps utilisait Times New Roman, un fond transparent et la marge par défaut de 8 px. Il n’y avait pas d’erreur JavaScript. Le déploiement Pages du commit `fd271ed68413eb145d92c1311d4a8c281bb023d5` était marqué `success` (run 49178271989), mais cela n’a pas détecté la feuille vide.
+
+**Correction en cours.** Le fichier est renommé `navigator.css`; le lien HTML et le README sont mis à jour. La vérification décisive après publication est la longueur HTTP non nulle et le calcul des styles sur un viewport mobile. Aucun fichier TD1 à TD4 n’est modifié.
