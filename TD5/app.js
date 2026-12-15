@@ -141,6 +141,7 @@ function pointsDemandes() {
 function afficherPoints() {
     const liste = $("points-itineraire");
     const points = pointsAffiches();
+    $("points-panel").hidden = points.length === 0;
     liste.replaceChildren();
     for (const [index, point] of points.entries()) {
         const item = document.createElement("li");
@@ -238,9 +239,9 @@ async function initialiserCarte() {
         if (destination) carte.setView(destination, 16);
         if (carte.moteur.startsWith("Leaflet")) {
             for (const option of $("vue-carte").options) option.disabled = option.value !== "plan";
-            texte("statut-carte", "WebGL2 ou la carte 3D est indisponible. Le plan Leaflet reste utilisable.");
+            texte("statut-carte", "");
         } else {
-            texte("statut-carte", "Plan disponible. Satellite, hybride et vue 3D expérimentaux; chargement d’images incomplet observé à Paris.");
+            texte("statut-carte", "");
         }
     } catch (erreur) {
         etatCarte = "Indisponible";
@@ -263,6 +264,8 @@ function effacerTrajet() {
     $("resume-trajet").hidden = true;
     $("etapes-itineraire").replaceChildren();
     $("etapes-itineraire").hidden = true;
+    $("consignes-trajet").hidden = true;
+    $("consignes-trajet").open = false;
     $("fin-trajet").hidden = true;
     texte("fin-trajet", "");
 }
@@ -292,6 +295,8 @@ function afficherTrajet(data, fictif = false) {
         listeInstructions.append(item);
     }
     listeInstructions.hidden = listeInstructions.childElementCount === 0;
+    $("consignes-trajet").hidden = listeInstructions.childElementCount === 0;
+    $("consignes-trajet").open = false;
     const ecartFinal = distanceFinTrajet(data, destination);
     const finNonRoutée = !fictif && ecartFinal !== null && ecartFinal > 15;
     texte("fin-trajet", finNonRoutée
@@ -754,22 +759,24 @@ function afficherDirection() {
 
 function actualiser() {
     const precision = position ? ` · Précision ${Math.round(position.accuracy)} m` : "";
-    const limite = !position || simulation || suivi === null ? ""
-        : agePosition() > MAX_AGE ? " · Mesure ancienne" : position.accuracy > MAX_PRECISION ? " · Mesure imprécise" : "";
+    const limite = !position || simulation ? ""
+        : suivi === null ? " · Suivi arrêté"
+            : agePosition() > MAX_AGE ? " · Position trop ancienne; redémarrez le GPS"
+                : position.accuracy > MAX_PRECISION ? " · Précision insuffisante pour le guidage" : "";
     texte("statut-gps", gps + precision + limite);
     $("demarrer").disabled = simulation || suivi !== null;
     $("arreter").disabled = suivi === null;
     $("recentrer").disabled = !carte || !position;
     $("depart-gps").disabled = !position || simulation;
+    $("options-gps").hidden = !position || simulation;
     $("calculer").disabled = simulation || pointsDemandes().length < 2 || !destination || !!routage;
     texte("calculer", trajet ? "Recalculer l’itinéraire" : "Calculer l’itinéraire");
     $("demo").disabled = transitionSimulation;
     texte("demo", simulation ? "Quitter la simulation" : "Simuler un trajet");
-    const attenteCap = etatCapteur === "écoute" && Date.now() - dateCap >= 5000;
-    const boussoleActive = ["écoute", "permission"].includes(etatCapteur);
-    texte("orientation", boussoleActive ? "Arrêter la boussole" : "Activer la boussole");
-    texte("statut-orientation", simulation ? "Cap du téléphone simulé." : attenteCap
-        ? "Cap absolu indisponible. Redressez le téléphone ou vérifiez les capteurs." : orientation);
+    texte("orientation", "Boussole · en préparation");
+    $("orientation").disabled = true;
+    $("ouvrir-ar").disabled = true;
+    texte("statut-orientation", "Boussole désactivée dans cette version.");
     guidage();
     afficherDirection();
     if ($("diagnostic").open) afficherDiagnostic();
@@ -1028,6 +1035,7 @@ $("recherche").addEventListener("submit", chercher);
 $("adresse").addEventListener("input", annulerRecherche);
 $("voix").onclick = lancerRechercheVocale;
 if (modeTest) {
+    $("options-avancees").open = true;
     $("demo").disabled = false;
     texte("demo", "Lancer la démonstration");
     texte("statut-demo", "Simulation locale active uniquement pour les vérifications automatisées.");
@@ -1047,14 +1055,6 @@ $("arreter").onclick = () => arreterGPS();
 $("recentrer").onclick = () => { if (position) carte?.setView(position, 16); };
 $("depart-gps").onclick = choisirPositionGPSCommeDepart;
 $("calculer").onclick = calculer;
-$("orientation").onclick = () => {
-    if (["permission", "écoute"].includes(etatCapteur)) {
-        arreterOrientation();
-        actualiser();
-    } else {
-        activerOrientation();
-    }
-};
 $("demo").onclick = basculerDemo;
 $("pause-demo").onclick = () => minuterieDemo === null ? jouerDemo() : pauseDemo();
 $("rejouer").onclick = rejouer;
@@ -1065,10 +1065,6 @@ $("mode-cap-demo").onchange = () => {
     if (!manuel && simulation) positionDemo();
 };
 $("cap-demo").oninput = () => { cap = Number($("cap-demo").value); afficherDirection(); };
-$("ouvrir-ar").onclick = () => {
-    if (!simulation) activerOrientation();
-    ar.ouvrir(simulation);
-};
 $("fermer-ar").onclick = ar.fermer;
 $("diagnostic").addEventListener("toggle", () => {
     if (!$("diagnostic").open) return;

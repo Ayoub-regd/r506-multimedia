@@ -49,7 +49,7 @@ try {
         await page.route("https://tile.openstreetmap.org/**", route => route.fulfill({
             contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
         }));
-        await page.goto(`http://127.0.0.1:${adresse.port}/index.html?carte=leaflet`, { waitUntil: "domcontentloaded" });
+        await page.goto(`http://127.0.0.1:${adresse.port}/index.html`, { waitUntil: "domcontentloaded" });
         await page.locator("#carte .leaflet-control-zoom").waitFor({ timeout: 15000 });
         const mesure = await page.evaluate(() => {
             const rect = selecteur => {
@@ -61,9 +61,16 @@ try {
                 .map(element => ({ element, zone: element.type === "checkbox" ? element.closest("label") : element }));
             return {
                 innerWidth, documentWidth: document.documentElement.scrollWidth,
+                mapEngine: document.querySelector("#carte.leaflet-container") ? "Leaflet"
+                    : document.querySelector("#carte .maplibregl-canvas") ? "MapLibre" : "indisponible",
                 guideOpen: document.querySelector("#guide-utilisation").open,
                 guideHeight: Math.round(document.querySelector("#guide-utilisation").getBoundingClientRect().height),
-                search: rect("#recherche"), map: rect("#carte"),
+                search: rect("#recherche"), searchInputWidth: Math.round(document.querySelector("#adresse").getBoundingClientRect().width), map: rect("#carte"),
+                emptyRoutePanelsHidden: document.querySelector("#points-panel").hidden && document.querySelector("#consignes-trajet").hidden,
+                coreActionsVisible: ["#demarrer", "#calculer"].every(selecteur => {
+                    const r = document.querySelector(selecteur).getBoundingClientRect();
+                    return r.top >= 0 && r.bottom <= innerHeight;
+                }),
                 smallTargets: controles.filter(({ zone }) => zone && zone.getBoundingClientRect().height < 44)
                     .map(({ element, zone }) => ({ tag: element.tagName, type: element.type ?? "", id: element.id,
                         label: element.closest("label")?.innerText ?? element.innerText,
@@ -76,10 +83,14 @@ try {
         await context.close();
     }
     for (const o of observations) {
-        console.log(`[TEST] ${o.nom}: viewport=${o.largeur}x${o.hauteur}, documentWidth=${o.documentWidth}, guideOpen=${o.guideOpen}, guideHeight=${o.guideHeight}, searchTop=${o.search.top}, mapTop=${o.map.top}, map=${o.map.width}x${o.map.height}, visibleMapHeight=${o.visibleMapHeight}, smallTargets=${JSON.stringify(o.smallTargets)}.`);
+        console.log(`[TEST] ${o.nom}: viewport=${o.largeur}x${o.hauteur}, documentWidth=${o.documentWidth}, engine=${o.mapEngine}, guideOpen=${o.guideOpen}, guideHeight=${o.guideHeight}, searchTop=${o.search.top}, searchInputWidth=${o.searchInputWidth}, mapTop=${o.map.top}, map=${o.map.width}x${o.map.height}, visibleMapHeight=${o.visibleMapHeight}, coreActionsVisible=${o.coreActionsVisible}, emptyRoutePanelsHidden=${o.emptyRoutePanelsHidden}, smallTargets=${JSON.stringify(o.smallTargets)}.`);
     }
     assert(observations.every(o => o.documentWidth <= o.innerWidth), "Débordement horizontal sur au moins un viewport.");
     assert(observations.filter(o => o.largeur < o.hauteur).every(o => !o.guideOpen && o.search.top < o.hauteur), "Le guide masque la recherche au chargement sur un viewport portrait.");
+    assert(observations.every(o => o.mapEngine === "Leaflet"), "Un écran tactile n’utilise pas le moteur cartographique léger.");
+    assert(observations.every(o => o.coreActionsVisible), "Les commandes principales sortent du premier écran.");
+    assert(observations.filter(o => o.largeur < o.hauteur).every(o => o.searchInputWidth >= 120), "Le champ de recherche est trop étroit sur téléphone.");
+    assert(observations.every(o => o.emptyRoutePanelsHidden), "Des volets de trajet vides occupent l’écran initial.");
     assert(observations.find(o => o.nom === "844x390")?.visibleMapHeight >= 120, "La carte est hors écran en paysage téléphone.");
     assert(observations.every(o => o.smallTargets.length === 0), "Une zone tactile active mesure moins de 44 px.");
     assert.deepEqual(erreurs, [], "Erreur JavaScript non gérée pendant le contrôle responsive.");

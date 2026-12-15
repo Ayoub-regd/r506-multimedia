@@ -1,5 +1,93 @@
 # Journal de développement et de validation
 
+## Recherche de projets et composants réutilisables — 15 décembre 2026
+
+**Objectif et hypothèse.** Vérifier s’il existe un projet déjà fait qui réduirait réellement les problèmes d’ergonomie mobile, de routage piéton et d’AR, au lieu de continuer à complexifier TD5. Une page GitHub annoncée comme « mobile-first » ou une bibliothèque AR ne prouve pas à elle seule une fiabilité sur le téléphone de l’étudiant.
+
+**Recherche effectuée.** Requêtes web exactes : `site:github.com "walking navigation" Leaflet JavaScript geolocation OSRM web app`; `site:github.com "pedestrian navigation" "Leaflet" mobile web app`; `site:github.com "turn-by-turn" "routing.openstreetmap.de/routed-foot" Leaflet`; `Leaflet Routing Machine documentation OSRM router profile pedestrian custom endpoint`; `GitHub mobile web AR navigation Babylon.js geolocation compass project`.
+
+**Résultats vérifiables.**
+
+- [TutaMaps](https://github.com/kalaiyx/Tutamaps) est un prototype Leaflet/OSM de navigation piétonne ciblé sur Coimbatore. GitHub affiche une licence MIT, 11 commits et 1 étoile lors de la consultation. Son README décrit plusieurs services et fonctions heuristiques propres au hackathon; cela en fait une référence d’interface, pas une base dont la fiabilité est établie pour Nice ou pour ce TD.
+- [TrekkingApp](https://github.com/jlgarciatucci/trekkingapp) fournit un planificateur Leaflet/OSM orienté marche, avec BRouter et OSRM foot en repli, ainsi qu’une interface mobile annoncée. Son périmètre comprend aussi profils de randonnée, profil d’altitude et export; le reprendre ferait entrer du code et des options au-delà du besoin minimal de TD5.
+- [Leaflet Routing Machine](https://www.liedman.net/leaflet-routing-machine/api/) possède un panneau de route et un adaptateur OSRM configurables. Sa documentation donne `driving` comme profil par défaut; l’URL de service et le comportement de calcul automatique sont configurables. Cela ne supprime donc pas le choix du serveur piéton et introduirait un panneau d’étapes supplémentaire, précisément gênant sur mobile. TD5 appelle déjà directement routed-foot et n’a besoin que de sa géométrie, distance et durée.
+- [AR.js](https://github.com/AR-js-org/AR.js) documente une AR par marqueur et une AR basée sur GPS/capteurs; le dépôt indique l’usage d’A-Frame, Three.js et ARToolKit. L’ancien dépôt GeoAR.js indique que cette fonction a été fusionnée dans AR.js. Ce n’est pas un remplacement minimal du moteur Babylon déjà présent, ni une garantie de stabilité du cap sur un téléphone donné.
+
+**Décision.** Aucun de ces projets n’est importé et aucun code tiers n’est copié. La migration ne réduirait pas les causes concrètes de la page mobile chargée et risquerait de réintroduire des étapes visibles, des services supplémentaires ou des dépendances AR. La version TD5 simplifiée conserve recherche IGN, Leaflet au premier plan sur téléphone, GPS et route FOSSGIS; MapLibre reste testable sur grand écran. Les étapes sont repliées sous la carte. La boussole et la vue AR restent explicitement « en préparation » et n’ouvrent aucun capteur, caméra ou moteur 3D. Cette recherche comparative ne prouve pas que ces projets sont exempts de défauts; elle conclut seulement qu’aucun n’est un remplacement suffisamment simple et adapté aux contraintes de ce TD.
+
+**Sorties et limites de preuve.** Les pages GitHub et la documentation LRM ont été ouvertes avec l’outil de recherche web; elles ont renvoyé les README/API cités ci-dessus. L’outil ne fournit pas de stdout, stderr ni code de processus. Les dépôts n’ont pas été clonés, installés ou testés sur téléphone; aucune compatibilité complète ni qualité d’usage n’est affirmée. Aucun appel n’a été adressé aux services publics de géocodage ou de routage dans cette étude.
+
+**Reconstruction de l’archive après mise à jour documentaire.** Première commande : `powershell.exe -NoProfile -File TD5\logs\raw\build-archive16-revision.ps1`, sortie standard vide, code `1`. stderr : `[System.IO.Path] ne contient pas de méthode nommée « GetRelativePath »`. La version de Windows PowerShell appelée était 5.1; le script avait été validé avec PowerShell 7, qui expose cette méthode. La tentative a laissé un dossier de staging partiel dans `TD5\logs\raw\`, ignoré par Git et exclu du paquet; aucun effacement n’a été tenté. Correction retenue : lancer le script isolé de reconstruction avec `pwsh.exe` 7.6.9 et des chemins de staging distincts. Les traces exactes de stdout/stderr/code restent dans `logs/raw/archive16-revision-build.*`.
+
+La reconstruction isolée avec `pwsh.exe -NoProfile -File TD5\logs\raw\build-archive16-final2.ps1` a ensuite réussi. Sortie : `PACKAGE_SOURCE_FILES=118`, `MANIFEST_ENTRIES_VERIFIED=118`, `ZIP_FILE_ENTRIES=119`, `FORBIDDEN_ENTRIES=0`, `SHA256_MISMATCHES=0`, `ARCHIVE_BYTES=19619872`, `ARCHIVE_SHA256=bf7ad1f653ffb7492b9acea597557da8bc62555acf5574ac574d0f198c0387fb`, code `0`, stderr vide. Cette archive locale intermédiaire est `16 - TD5 - Stabilisation mobile - 15 decembre 2026 FINAL3.zip`. Le présent journal consigne ce résultat; l’archive courante est reconstruite ensuite afin d’inclure cette ligne. Les sorties exactes sont `logs/raw/archive16-final2-build.stdout.txt`, `.stderr.txt` et `.exit.txt`.
+
+## Actualisation de la grille de contrôle — 15 décembre 2026
+
+**Motif.** La réduction du périmètre désactive la caméra AR et la boussole, écarte les mesures avancées de performance, et ramène la recette responsive aux trois formats déjà exécutés. Le bilan T01–T23 du 13 décembre était daté et certaines lignes ne reflétaient plus cet état.
+
+**Mise à jour.** `VALIDATION.md` conserve la grille historique puis ajoute les statuts courants des tâches affectées. T18 est `NON APPLICABLE` pour une AR active; l’absence de demande de permissions et de chargement Babylon.js depuis l’interface est vérifiée. T19 est `NON APPLICABLE` conformément au périmètre réduit. T20 porte le statut `REUSSI AVEC RÉSERVE`, car les trois vues ont été mesurées en Chromium simulé sans essai physique. T06, T14, T16, T21, T22 et T23 sont également actualisées avec preuves et limites. Les autres tâches gardent leur statut historique et ne sont pas déclarées réexécutées.
+
+**Scan du paquet 16 avant cette actualisation documentaire.** Commande exacte : `pwsh.exe -NoProfile -File TD5\logs\raw\scan-archive16.ps1 -ArchivePath 'TD5\logs\raw\16 - TD5 - Stabilisation mobile - 15 decembre 2026 FINAL4.zip'`. stdout : `ZIP_ENTRIES=119`, `TEXT_FILES_SCANNED=52`, `FORBIDDEN_ENTRIES=0`, `SENSITIVE_PATTERN_FILES=0`. stderr vide, code `0`. Le scan porte sur clés usuelles, chemins utilisateur Windows et courriels; aucun résultat de correspondance n’est imprimé. Les traces exactes sont `logs/raw/archive16-final4-scan.stdout.txt`, `.stderr.txt`, `.exit.txt`. La grille ajoutée après le scan ne contient que statuts et résultats de validation déjà observés; la reconstruction du paquet est relancée après son insertion.
+
+**Faux positif pendant le re-scan.** La commande `pwsh.exe -NoProfile -File TD5\logs\raw\scan-archive16.ps1 -ArchivePath 'TD5\logs\raw\16 - TD5 - Stabilisation mobile - 15 decembre 2026 FINAL5.zip'` a retourné `ZIP_ENTRIES=119`, `TEXT_FILES_SCANNED=52`, `FORBIDDEN_ENTRIES=0`, `SENSITIVE_PATTERN_FILES=1`, stderr vide, code `1`. Le seul résultat provenait de la documentation qui reproduisait littéralement la forme du motif de chemin Windows recherché. Ce n’était pas un chemin utilisateur présent dans le projet. La formulation a été remplacée par une description générique; le paquet est reconstruit avant un nouveau scan. Sorties : `logs/raw/archive16-final5-scan.stdout.txt`, `.stderr.txt`, `.exit.txt`.
+
+**Reconstruction et synchronisation réussies.** `pwsh.exe -NoProfile -File TD5\logs\raw\build-archive16-final5.ps1` a créé `FINAL6.zip`; stdout : `PACKAGE_SOURCE_FILES=118`, `MANIFEST_ENTRIES_VERIFIED=118`, `ZIP_FILE_ENTRIES=119`, `FORBIDDEN_ENTRIES=0`, `SHA256_MISMATCHES=0`, `ARCHIVE_BYTES=19622628`, `ARCHIVE_SHA256=9a7574d10af8e2e393de8d8e5174a8a4cdab469f0d42eabc93d89213c2a40e37`; stderr vide, code `0`. Le scan final avec `scan-archive16.ps1` compte 52 textes et aucun motif sensible/interdit, code `0`. L’archive a remplacé le contenu du même fichier Drive; les métadonnées ont confirmé la taille et le SHA-256. Index et contexte 17 ont été mis à jour puis relus; les deux contiennent la nouvelle empreinte et la recherche comparative. Aucune modification Git hors TD5, aucun commit ni push. Les sorties de commande sont sous `logs/raw/archive16-final5-build.*` et `archive16-final6-scan.*`.
+
+## Correction ergonomique mobile — 15 décembre 2026
+
+**Objectif.** Répondre aux captures et au retour indiquant que la page publiée est trop chargée sur téléphone, masque la carte sous ses étapes et expose une boussole/AR difficiles à utiliser.
+
+**Constats et choix.** La version Pages montrée par les captures ne correspondait pas au travail local récent. Dans l’interface locale, le guide long et les sections vides occupaient le premier écran; les vues MapLibre et l’AR ajoutaient des dépendances peu utiles au parcours mobile. Le projet reste adapté au TD : on garde recherche, GPS, carte et route piétonne; on simplifie l’écran mobile, choisit Leaflet par défaut sur écran tactile ou connexion limitée, et laisse MapLibre accessible sur ordinateur ou explicitement. La boussole/AR restent conservées dans le code mais sont annoncées « En préparation » et désactivées pour ne pas solliciter leurs ressources.
+
+**Modifications.** `index.html` compacte l’aide, simplifie la recherche et replie les options/panneaux secondaires. `app.js` masque les options GPS et panneaux tant qu’ils ne sont pas utiles. `navigator.css` améliore les tailles tactiles, réduit la hauteur de carte en paysage court et garde les actions principales visibles. `carte.mjs` choisit Leaflet selon l’écran et les préférences réseau; `?carte=maplibre` conserve un chemin de vérification MapLibre. Les recettes ont été ajustées pour tester le choix mobile et les états repliés.
+
+**Recette ciblée.** Commandes lancées depuis la racine du dépôt; sorties brutes locales sous `TD5/logs/raw/mobile-ux-20261215-*` (ignorées par Git). Les requêtes IGN, routed-foot et tuiles de l’essentiel sont interceptées avec des données simulées.
+
+| Commande exacte | Entrée et stdout observés | stderr / code |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | Viewport 390×844, GPS/IGN/OSRM simulés, interactions par clic : aide, recherche, sélection, calcul, démarrage/arrêt GPS, recentrage, départ GPS, simulation. `tests 19`, `pass 19`, `fail 0`; parcours Chromium vérifie une seule requête d’itinéraire, détails repliés et AR/capteurs inactifs. La sortie complète est `logs/raw/mobile-ux-20261215-essentiel.stdout.txt`. | stderr vide; `logs/raw/mobile-ux-20261215-essentiel.exit.txt` = `0`. |
+| `node .\TD5\tests\responsive-visuel.mjs` | Viewports 320×568, 390×844, 844×390; stdout : respectivement `documentWidth=320/390/844`, `engine=Leaflet`, `coreActionsVisible=true`, `emptyRoutePanelsHidden=true`, `smallTargets=[]`; hauteurs visibles de carte 216/321/128 px. Captures finales `docs/preuves/TD5-RESPONSIVE-*-20261214230619.png`. La carte utilise des tuiles SVG fictives. | stderr vide; code `0`, fichier `logs/raw/mobile-ux-20261215-responsive.exit.txt`. |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | Chromium 158.0.8127.108; stdout confirme départ manuel, étape et destination, route à trois points; halo et route conservés au zoom dans quatre vues; aucun appel de routage à la bascule de vue; simulation et restauration du cadrage vérifiées. Sortie complète `logs/raw/mobile-ux-20261215-maplibre.stdout.txt`. | stderr vide; code `0`, fichier `logs/raw/mobile-ux-20261215-maplibre.exit.txt`. |
+| `git diff --check` | Aucun problème d’espacement signalé. | stderr vide; code `0`. |
+
+**Erreurs et corrections.** Une première recette responsive cherchait la classe Leaflet comme élément enfant alors que la bibliothèque pose `leaflet-container` directement sur `#carte`; le sélecteur du test a été corrigé. Les mesures ont aussi révélé que, en paysage court, les actions principales sortaient du premier écran; la règle CSS paysage a été ajustée et la recette relancée. Le libellé du sélecteur Destination était tronqué sur petit écran; largeur et placeholder ont été adaptés. Les trois recettes finales passent. Aucun appel n’a été envoyé aux services publics pendant les scénarios simulés.
+
+**Limites.** Tests Chromium en émulation de viewport, pas sur un téléphone réel. Les captures responsive valident la disposition et les cibles tactiles, pas la qualité ou la disponibilité des tuiles. Aucune modification publiée : le site Pages reste sur la révision déjà en ligne. Aucun commit/push.
+
+## Contrôle comparatif GitHub Pages — 15 décembre 2026
+
+**But.** Vérifier pourquoi les améliorations locales ne correspondent pas à l’interface sur le téléphone et établir l’état réellement publié avant toute demande de publication.
+
+**Actions navigateur.** `mcp__playwright__browser_tabs({action:"new", url:"https://ayoub-regd.github.io/r506-multimedia/TD5/"})`; puis `mcp__playwright__browser_resize({width:390,height:844})`; enfin `mcp__playwright__browser_evaluate` pour remonter à `scrollY=0`, relever les boîtes DOM et les styles calculés. `mcp__playwright__browser_network_requests({static:true,all:true})` et `mcp__playwright__browser_console_messages({level:"error",all:true})` ont contrôlé les ressources et erreurs. Les outils MCP ont retourné des résultats réussis; aucune sortie de processus/stdout/stderr ni code de shell n’est fournie par ces appels.
+
+**Résultats observés.** Page HTTP 200; `navigator.css` HTTP 200; style calculé `system-ui, sans-serif`; 0 erreur console et 6 avertissements. Le DOM public porte encore l’ancien formulaire/guide, l’option « Activer la boussole » et le bouton AR. À 390×844, hauteur du document 2 501 px, champ de recherche top=352 px, carte top=835 px, GPS top=1 420 px et calcul top=1 612 px. MapLibre est le moteur et charge son CSS/JS, le style OpenFreeMap et des ressources vectorielles. Ainsi, l’ancienne version pousse la carte et les actions principales hors du premier écran mobile; la feuille CSS n’est pas absente sur cette URL.
+
+**Comparaison.** La recette locale finale au même viewport indique recherche top=58 px, carte top=113 px, hauteur visible de carte=321 px, moteur Leaflet et actions principales visibles. Les détails chiffrés et captures finales restent dans `VALIDATION.md` et `docs/preuves/TD5-RESPONSIVE-*-20261214230619.png`.
+
+**Conclusion / état.** Cause confirmée : la correction locale n’est pas dans la version GitHub Pages actuellement servie. L’ancienne page charge ses styles, mais son contenu mobile est excessivement long et utilise MapLibre au démarrage. Aucun commit ni push n’a été exécuté, conformément à la consigne d’autorisation explicite. Pour éviter toute ambiguïté, le lien Pages correct est `https://ayoub-regd.github.io/r506-multimedia/TD5/`.
+
+## Paquet de transmission Drive 16 — 15 décembre 2026
+
+**Objectif.** Mettre à jour le paquet de reprise pour que ChatGPT et l’étudiant disposent de l’état local exact, des preuves de validation et de l’écart avec la page publiée.
+
+**Contrôle préalable.** `git ls-files --cached --others --exclude-standard -- TD5` puis filtrage des chemins `logs/`, `node_modules`, rapports Playwright, archives, logs, `.env` et fichiers temporaires. 118 fichiers source/preuve conservés. Une recherche de motifs de clés privées, tokens connus, affectations de secrets et paramètres de signature a scanné 51 fichiers texte : zéro fichier correspondant. La liste ne comprend aucun log brut, dépendance installée, ZIP imbriqué ni fichier temporaire.
+
+**Construction et extraction.** Commande de construction exécutée depuis la racine : `& $script 1> $stdoutPath 2> $stderrPath`; le script PowerShell complet est conservé localement sous `TD5/logs/raw/build-archive16.ps1`. Les chemins de sortie contiennent les stdout/stderr et codes de chaque tentative.
+
+| Tentative | Entrée / stdout observé | stderr / code | Cause et correction |
+|---|---|---|---|
+| 1 | Script `build-archive16.ps1`; stdout vide. | `ParserError` ligne 73 : `Unexpected token 'archive'`; code `1`. | Apostrophe typographique dans chaîne simple PowerShell. Libellé remplacé par une chaîne sans apostrophe. Traces `archive16-build-attempt1.*`. |
+| 2 | 118 fichiers copiés; la vérification s’est arrêtée avant réussite. | `Échec manifeste : 118 lignes, 118 écarts.`; code `1`. | Préfixe de chemin `TD5/` ajouté deux fois aux entrées du manifeste. Calcul corrigé par rapport au staging. Traces `archive16-build-attempt2.*`. |
+| Finale | `PACKAGE_SOURCE_FILES=118`; `MANIFEST_ENTRIES_VERIFIED=118`; `ZIP_FILE_ENTRIES=119`; `FORBIDDEN_ENTRIES=0`; `SHA256_MISMATCHES=0`; `ARCHIVE_BYTES=19614972`; SHA-256 exact dans stdout local et index Drive. | stderr vide; code `0`. Extraction neuve, 118 hashes comparés. | Manifeste recalculé puis confirmé après extraction. |
+
+**Audit de chemin.** Une première expression regex PowerShell invalide a produit `Invalid pattern ... Not enough )'s`; cette sortie n’a pas été utilisée. Le filtre corrigé utilise des tests littéraux de chemins; résultat final : `PACKAGE_FILES=118`, `TEXT_FILES_SCANNED=51`, `SENSITIVE_PATTERN_FILES=0`, `LOG_FILES_INCLUDED=0`, `DEPENDENCY_FILES_INCLUDED=0`, `TEMP_OR_ARCHIVE_FILES_INCLUDED=0`, code `0`.
+
+**Opération refusée.** Le nettoyage manuel récursif des dossiers de staging d’une tentative ratée a été refusé par la politique de création de processus (`CreateProcess ... Rejected by policy`). Aucun fichier n’a été supprimé ni protection contournée. Ces artefacts restent confinés à `TD5/logs/raw/`, ignoré par Git et exclu de l’archive. La construction finale a contrôlé le chemin de ses propres dossiers et les a nettoyés après validation.
+
+**Drive.** Archive 16 déposée dans le dossier TD5, ID `1GqYw3xtKGyotQUDK_sBvNz0AALoxBseh`, https://drive.google.com/file/d/1GqYw3xtKGyotQUDK_sBvNz0AALoxBseh/view?usp=drivesdk. `success=true`; les métadonnées Drive donnent 19 614 972 octets et le même SHA-256 que le fichier local. Les documents GPT `00 - Index de reprise GPT.md` et `17 - Contexte de reprise ChatGPT - TD5.md` ont été mis à jour en place et relus. L’archive 14 et l’archive 15 restent intactes.
+
+**Limite de publication.** Le ZIP décrit la version locale corrigée. GitHub Pages sert encore l’ancienne interface jusqu’à autorisation explicite de commit/push et vérification après propagation.
+
 ## Reprise finale de validation — 12 décembre 2026
 
 Objectif : reprendre les contrôles commencés avant l’interruption de quota, sans rejouer les suites réussies, sans fonctionnalité ni commit. Révision observée : ea32744a1b79e45b4fb83de25266623586345eb7; main = origin/main. Les journaux complets de cette reprise sont sous ../logs/raw/confidence-*; le registre des commandes est dans COMMANDES.md.
@@ -365,3 +453,113 @@ code: 0
 Dans Chromium, la feuille `style.css` était chargée avec 0 règle; le corps utilisait Times New Roman, un fond transparent et la marge par défaut de 8 px. Il n’y avait pas d’erreur JavaScript. Le déploiement Pages du commit `fd271ed68413eb145d92c1311d4a8c281bb023d5` était marqué `success` (run 49178271989), mais cela n’a pas détecté la feuille vide.
 
 **Correction appliquée et vérifiée.** Le fichier est renommé `navigator.css`; le lien HTML et le README sont mis à jour. Commit `3c5f6a39e93e366d008f7e2afca6910df0366a17`; publication Pages `success` (run 49352586656). `Invoke-WebRequest` sur la page renvoie HTTP 200, 10 713 octets et le lien vers `navigator.css`; sur le CSS, HTTP 200, 7 220 octets, `text/css; charset=utf-8`; son SHA-256 est identique au fichier local. Code 0 pour les deux requêtes. En Chromium à 390×844 : 80 règles CSS, police system-ui, fond `rgb(234, 243, 241)`, document 375 px de large, carte MapLibre et canvas présents après 4 s; zéro erreur JavaScript. Six avertissements MapLibre relatifs à des valeurs `null` du style de fond restent non bloquants. Aucun fichier TD1 à TD4 n’est modifié.
+
+## Réduction du texte et du désordre mobile — 14 décembre 2026
+
+**Objectif.** Répondre aux retours utilisateur : le texte d’aide repousse la carte sous l’écran, la liste complète des consignes gêne la lecture du trajet, la boussole est pénible et la vue AR est jugée inutilisable.
+
+**Constats et hypothèses.** Mesure préexistante `responsive-visuel.mjs` à 390×844 : `searchTop=353`, `mapTop=792`, `visibleMapHeight=52`; la carte n’apparaissait presque pas au chargement. Les captures montrent aussi plusieurs paragraphes avant la carte et les étapes ouvertes. Les tests précédents prouvaient des comportements simulés du capteur et de la caméra, pas leur ergonomie réelle sur téléphone. L’hypothèse retenue est que la hiérarchie des commandes et l’espace occupé sont les défauts immédiats; copier l’ensemble des fonctions de Google Maps ou ajouter une bibliothèque ne résoudrait pas ces constats.
+
+**Choix et changements.** La recherche et la carte passent avant GPS et résumé; les explications longues sont retirées de l’écran initial et remplacées par une aide courte repliée. Points du trajet et consignes sont dans deux volets fermés par défaut. Les contrôles tactiles visent au moins 44 px. La recherche passe sous le sélecteur de point sur les petits écrans pour éviter un champ trop étroit. AR et boussole affichent « en préparation », avec boutons désactivés et raison courte; les gestionnaires d’ouverture et de permission ne sont plus attachés. Le code `ar.js` et les tests mathématiques restent dans le dépôt; la recette confirme zéro appel caméra, zéro demande de permission d’orientation et zéro chargement Babylon.js depuis l’interface. Les sources cartographiques et le routage ne sont pas remaniés.
+
+**Erreur et correction de test.** Première commande `npm.cmd --prefix TD5/tests run test:essentiel` : les 19 tests Node et le parcours de recherche/routage/GPS ont passé; le test de transition s’est arrêté après 30 s, code `1`. stderr : `locator.waitFor: Timeout 30000ms exceeded`, attente de `#annonces-vocales` visible. Le bouton se trouvait correctement dans « Options », replié. Le test attend désormais `state: "attached"`, puis vérifie explicitement les commandes AR/boussole désactivées et l’absence d’activation des API. Aucune correction de l’application n’était requise pour cet échec.
+
+**Vérifications finales.**
+
+```text
+npm.cmd --prefix TD5/tests run test:essentiel
+Entrées : viewport 390×844; Chromium, réponses IGN/routed-foot/OSM fictives interceptées; clics recherche, sélection, trajet, GPS, recentrage, départ GPS, simulation, arrêt et retour de page.
+stdout : 19 tests, 19 pass, 0 fail; parcours route 900 m/12 min et GPS; parcours transitions confirme AR/boussole désactivés et aucune demande de ressources.
+stderr : vide.
+code : 0.
+Le test interactif clique sur « Rechercher », puis sélectionne un résultat; il ouvre et referme également l’aide. Traces complètes de la dernière recette : ../logs/raw/ux-ergonomie-20261214-02.stdout.txt, .stderr.txt, .exit.txt (ignorées par Git).
+
+node .\TD5\tests\lancer.mjs --transitions-ciblees
+stdout : [TEST] Navigateur chromium 158.0.8127.108.
+[TEST] Suivi GPS simulé arrêté lors des navigations et après arrêt manuel; AR/boussole désactivés sans appel caméra, permission capteur ni chargement Babylon.js.
+stderr : vide; code : 0.
+
+node .\TD5\tests\responsive-visuel.mjs
+Entrées : 320×568, 390×844, 844×390; tuiles remplacées par SVG vides.
+stdout : 320x568 documentWidth=320, searchTop=178, mapTop=240, visibleMapHeight=295, smallTargets=[];
+390x844 documentWidth=390, searchTop=178, mapTop=240, visibleMapHeight=439, smallTargets=[];
+844x390 documentWidth=844, searchTop=139, mapTop=201, visibleMapHeight=189, smallTargets=[].
+stderr : vide; code : 0.
+Captures : docs/preuves/TD5-RESPONSIVE-*-20261214223127.png.
+```
+
+Les mesures prouvent l’absence de débordement horizontal et la visibilité de la carte en émulation. Elles ne prouvent pas le rendu des tuiles réelles ni les fonctions GPS/caméra sur téléphone. Aucun commit ni push n’a été fait; le site publié n’a pas reçu ces changements.
+
+**Contrôles de clôture locaux.**
+
+```text
+node --check TD5\app.js
+node --check TD5\tests\essentielle.mjs
+node --check TD5\tests\transitions-ciblees.mjs
+stdout : vide pour les trois commandes.
+stderr : vide pour les trois commandes.
+code : 0 pour chacune.
+
+git diff --check
+git diff --name-only -- TD1 TD2 TD3 TD4
+git rev-parse HEAD
+git rev-parse origin/main
+stdout : aucune erreur d’espacement; aucun fichier TD1 à TD4 modifié; HEAD et origin/main = 1670d024c3bf57ebf1872f53263d890d72987eab.
+stderr : vide.
+code : 0.
+
+git status --short
+stdout : 10 fichiers modifiés sous TD5, trois captures responsive finales non suivies, `.codex-attachments/` non suivi déjà présent.
+stderr : vide.
+code : 0. Aucun fichier indexé; aucun commit ni push.
+```
+
+Les trois captures `20261214222908` créées avant le dernier ajustement de champ ont été supprimées; les captures finales `20261214223127` ont été conservées. `.codex-attachments/` n’a pas été ouvert ni modifié.
+
+## Reprise du contrôle de publication — 15 décembre 2026
+
+L’objectif était de vérifier que la copie locale simplifiée et l’archive Drive correspondaient à la page réellement publiée. L’hypothèse était que Pages servait encore le commit de base, car aucun commit ni push n’avait eu lieu depuis les modifications mobiles.
+
+La première lecture de l’état Git a échoué parce que le chemin du répertoire de travail avait été mal recopié. Git a indiqué qu’il n’était pas dans un dépôt, et les lectures du ZIP n’ont pas trouvé leur chemin. Code `1`, aucun fichier modifié. La vérification a été reprise depuis le dépôt avec `pwsh.exe -NoProfile -File TD5\logs\raw\verify-publication-state-20261215.ps1`. Code `0`, stderr vide. Elle confirme `HEAD=origin/main=1670d024c3bf57ebf1872f53263d890d72987eab`, `git diff --check` sans erreur et aucun diff TD1 à TD4.
+
+La requête `Invoke-WebRequest` vers `https://ayoub-regd.github.io/r506-multimedia/TD5/` répond `HTTP=200`. La page publique fait `10921` octets et son SHA-256 est `9a36d1334cd24c3c5d0dd0440e5e247af531981165b9c6256932ac6248dcdaf4`. Elle contient toujours l’ancien texte long et n’affiche pas le statut local « AR · en préparation ». Le fichier `TD5/index.html` local fait `8638` octets et son SHA-256 est `87d59a50ef934a964932f9c53205402ab8a45714270dd8091609773c3e9068fc`. La différence confirme que la simplification n’est pas encore publiée.
+
+La lecture actuelle des métadonnées Drive confirme que l’archive 16 reste présente sous le même ID. Elle fait `19623140` octets et son SHA-256 est `af010d09067eb93f880b80c5002cd38d7e634f6c628814fba9cc088864dec35b`. Le code applicatif n’ayant pas changé depuis les validations déjà documentées, aucune recette n’a été répétée. Les sorties de cette vérification sont conservées dans `logs/raw/publication-state-20261215.*`.
+
+La publication attend toujours une autorisation explicite de commit et de push, conformément à la consigne de l’utilisateur. Aucun commit ni push n’a été fait.
+
+Après cette lecture, les preuves de publication ont été ajoutées aux documents existants. `pwsh.exe -NoProfile -File TD5\logs\raw\build-archive16-final8.ps1` a extrait et contrôlé 118 fichiers, vérifié les 118 empreintes du manifeste, produit 119 entrées ZIP, sans entrée interdite ni écart de hash. Le paquet intermédiaire FINAL8 fait `19624901` octets et porte le SHA-256 `cc3afeac020f67efb8df8415a0bf30a8bec7c760221b81a35865c524ffa311a0`. Le scan a examiné 52 fichiers texte sans motif sensible ni entrée interdite, code `0`.
+
+La première mise à jour Drive de FINAL8 a été rejetée avant transfert car le chemin Windows avait été mal recopié. Aucun contenu distant n’a été remplacé par cet essai. La reprise a réussi sur le même ID Drive et la relecture des métadonnées a confirmé la taille et le SHA-256 du paquet local. Ces reçus sont dans `logs/raw/archive16-final8-build.*` et `archive16-final8-scan.*`. FINAL8 est remplacée par le paquet reconstruit après ajout de cette trace. Les métadonnées de la dernière archive sont conservées dans l’index Drive plutôt que dans le ZIP qui les mesure.
+
+## Mise à jour des documents Drive et paquet final — 15 décembre 2026
+
+La variante intermédiaire FINAL9 a été reconstruite et scannée avant la mise à jour des documents Markdown dans Drive. La commande de construction a vérifié 118 fichiers source et 118 empreintes, pour 119 entrées ZIP, sans entrée interdite ni écart. Résultat `19625708` octets et SHA-256 `48dde312b398fa9675c61e95bcb7f10d4187d68e2dba79b35b0921f0c0668450`, code `0`. Le scan a examiné 52 fichiers texte et trouvé zéro motif sensible ou entrée interdite, code `0`. Le même ID Drive a été remplacé, puis ses métadonnées ont confirmé la taille et l’empreinte.
+
+La tentative d’édition native avec `google_drive_batch_update_document` a échoué sur chacun des deux documents. Google a répondu `HTTP 400`, statut `FAILED_PRECONDITION`, car les fichiers sont des documents Markdown et non des documents Google Docs natifs. Aucune modification n’a été faite par ces deux requêtes. Le repli a consisté à remplacer les fichiers Markdown directement via `google_drive_update_file`, à partir des copies locales sous `logs/raw/`, puis à relire les documents avec `google_drive_fetch`. Les deux contenus relus affichent l’empreinte et la taille FINAL9. La première invocation de remplacement du contexte n’a pas fourni de résultat structuré exploitable; l’appel corrigé a répondu `success=true`.
+
+Les journaux bruts de construction et de scan restent dans `logs/raw/` et sont exclus du paquet. FINAL9 devient intermédiaire puisque l’index et le contexte ont été actualisés après sa construction. Le paquet final est donc reconstruit avec cette section, puis synchronisé sur le même ID Drive. L’empreinte de l’archive finale reste enregistrée dans les documents Drive externes.
+
+## Vérification ciblée de MapLibre et des tooltips Leaflet — 15 décembre 2026
+
+L’audit a confirmé deux défauts dans `carte.mjs`. Quand `creerControleurMapLibre` rejetait avant d’avoir renvoyé son contrôleur, le `catch` externe n’avait aucune référence sur le contrôleur pour appeler `remove()`. L’instance MapLibre avait pourtant déjà été créée. Les noms externes des étapes passaient comme chaînes à `bindTooltip`, que Leaflet 1.9.4 interprète comme HTML.
+
+La correction libère l’instance directement dans la fonction qui la possède, lors d’une erreur synchronisée pendant l’ajout des contrôles ou d’un rejet pendant l’initialisation asynchrone. La suppression est tentée avant que l’erreur remonte au repli Leaflet; une erreur de nettoyage ne masque pas l’erreur initiale. Les tooltips construisent maintenant un élément `span` dont le contenu est défini avec `textContent`.
+
+Sources officielles : https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/ pour `Map.remove()` et la libération de ses ressources; https://leafletjs.com/reference-1.9.4.html#layer-bindtooltip pour l’interprétation HTML des chaînes et l’emploi d’un `HTMLElement` contenant du texte sûr.
+
+Le premier essai `node .\TD5\tests\carte-securite.mjs` s’est arrêté au contrôle de tooltip. La fixture était une destination, dont l’étiquette est volontairement « Arrivée »; elle ne testait donc pas `point.nom`. L’assertion a échoué avec code `1`. La fixture a été corrigée en étape nommée, sans modifier la logique de production pour cette erreur de test.
+
+La dernière exécution de `node .\TD5\tests\carte-securite.mjs` a réussi, code `0`, stderr vide. Un faux événement d’erreur MapLibre est déclenché après création de la carte et avant l’événement `load`. Le test vérifie que `remove()` est appelé exactement une fois avant le chargement du faux Leaflet, puis que le repli fonctionne. Il transmet à un tooltip un nom contenant des balises et des gestionnaires d’événement. Le texte reste dans un nœud texte, aucun élément correspondant n’est créé et aucun code ne s’exécute. Le scénario utilise des mocks locaux sans requête vers IGN, routed-foot ou OSM. Les sorties exactes sont `logs/raw/carte-securite-20261215-final.stdout.txt`, `.stderr.txt` et `.exit.txt`.
+
+Le test ne peut pas appeler `remove()` si le constructeur `new Map(...)` lance avant de retourner une instance. Dans ce cas, le code ne reçoit aucune référence à l’objet; le cas testé est l’erreur d’initialisation après création, avant le repli demandé.
+
+Une seule reconstruction de l’archive 16 suit ces corrections applicatives. Son reçu SHA-256 et sa taille sont conservés dans l’index et le contexte Drive, à l’extérieur du ZIP.
+
+## Vérification de FINAL11 et cohérence des documents — 15 décembre 2026
+
+La reconstruction annoncée ci-dessus a produit FINAL11. `pwsh.exe -NoProfile -File TD5\logs\raw\build-archive16-final11.ps1` a vérifié 119 sources et 119 empreintes de manifeste, 120 entrées ZIP, zéro entrée interdite et zéro écart. Taille `19631565` octets, SHA-256 `d0b838df38fd3a7f2cb487adff1368a7de1fce5cff0ad4945190eb0c6e3ef1d5`. Code `0`, stderr vide. Le scan correspondant a examiné 53 fichiers texte et trouvé zéro entrée interdite et zéro motif sensible. Les stdout, stderr et codes de sortie sont sous `logs/raw/archive16-final11-build.*` et `archive16-final11-scan.*`.
+
+L’archive a été synchronisée sous le même ID Drive. La lecture actuelle de ses métadonnées confirme le nom FINAL, le type ZIP, `19631565` octets et le MD5 `4eb5feee5b63423ad2fee141941778ed`. Les lectures des deux documents Markdown de reprise confirment les 119 sources, les 119 empreintes, les 53 textes scannés, le SHA-256 et la taille. Drive ne fournit pas de code de processus pour ces appels.
+
+La relecture documentaire locale a révélé que T09 indiquait encore 52 textes et que la publication antérieure était nommée « série actuelle ». README, VALIDATION, ETAT_PROJET, COMMANDES et JOURNAL ont été clarifiés pour distinguer l’historique de l’état courant. `git diff --check` a donné le code `0` sans sortie. Aucun test applicatif n’a été relancé et aucune archive n’a été reconstruite pour ces seules modifications documentaires.

@@ -61,6 +61,15 @@ export default async function verifierEssentiel(browser, base) {
         urlStandard.searchParams.delete("test");
         await page.goto(urlStandard.href, { waitUntil: "domcontentloaded" });
         await page.locator(".leaflet-container").waitFor({ timeout: 10000 });
+        await page.locator("#guide-utilisation > summary").click();
+        assert.equal(await page.locator("#guide-utilisation").evaluate(element => element.open), true,
+            "L’aide peut être ouverte à la demande.");
+        await page.locator("#guide-utilisation > summary").click();
+        assert.equal(await page.locator("#points-panel").evaluate(element => element.open), false,
+            "Les points du trajet sont repliés à l’ouverture.");
+        assert.equal(await page.locator("#consignes-trajet").evaluate(element => element.open), false,
+            "Les étapes détaillées sont repliées à l’ouverture.");
+        await page.locator("#options-avancees > summary").click();
         assert.equal(await page.locator("#demo").isDisabled(), false,
             "La simulation est disponible dans l’interface standard.");
         assert.match(await page.locator("#statut-demo").innerText(), /exemple local/);
@@ -89,14 +98,14 @@ export default async function verifierEssentiel(browser, base) {
         await page.locator(".leaflet-container").waitFor({ timeout: 10000 });
         await page.locator("#type-point").selectOption("depart");
         await page.locator("#adresse").fill("Départ de test");
-        await page.locator("#recherche").evaluate(form => form.requestSubmit());
+        await page.locator("#chercher").click();
         await page.locator("#resultats button").first().waitFor({ timeout: 5000 });
         await page.locator("#resultats button").first().click();
 
         await page.waitForTimeout(1100);
         await page.locator("#type-point").selectOption("destination");
         await page.locator("#adresse").fill("destination xss test");
-        await page.locator("#recherche").evaluate(form => form.requestSubmit());
+        await page.locator("#chercher").click();
         await page.locator("#resultats button").first().waitFor({ timeout: 5000 });
         assert.equal(await page.locator("#resultats img").count(), 0,
             "Le nom hostile est affiché comme texte, sans créer d’élément HTML.");
@@ -107,6 +116,10 @@ export default async function verifierEssentiel(browser, base) {
         await page.waitForFunction(() => document.querySelector("#resume-trajet").textContent.includes("900 m"));
         assert.match(await page.locator("#resume-trajet").innerText(), /900 m · Durée estimée 12 min/);
         assert.equal(await page.locator("#etapes-itineraire li").count(), 1);
+        assert.equal(await page.locator("#points-panel").evaluate(element => element.open), false);
+        assert.equal(await page.locator("#consignes-trajet").evaluate(element => element.open), false,
+            "Le calcul ne déplie pas les détails et ne masque pas les commandes.");
+        await page.locator("#consignes-trajet > summary").click();
         assert.match(await page.locator("#etapes-itineraire").innerText(), /Arrivée à destination.*Rue de test.*900 m.*12 min/s);
         assert.ok(await page.locator(".leaflet-overlay-pane svg path").count() >= 3,
             "La géométrie complète est dessinée sur le plan.");
@@ -143,7 +156,7 @@ export default async function verifierEssentiel(browser, base) {
             "Le plan et la route préexistants sont restaurés après la simulation.");
         assert.equal((await page.evaluate(() => window.testAppState())).gpsActif, false,
             "Le GPS ne redémarre pas automatiquement à la sortie.");
-        assert.match(await page.locator("#statut-planification").innerText(), /redémarrez-les manuellement/);
+        assert.match(await page.locator("#statut-planification").textContent(), /redémarrez-les manuellement/);
         await contexte.setGeolocation({ latitude: 43.7002, longitude: 7.2662 });
         await page.locator("#demarrer").click();
         await page.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("GPS actif"),
@@ -152,8 +165,10 @@ export default async function verifierEssentiel(browser, base) {
             "Une mesure GPS rend le recentrage disponible.");
         assert.equal(await page.locator("#depart-gps").isDisabled(), false,
             "Une mesure GPS rend le départ GPS disponible.");
+        await page.locator("#options-gps > summary").click();
         await page.locator("#recentrer").click();
         await page.waitForFunction(async () => Math.abs((await window.testCarteState()).centre.lat - 43.7001) < 0.01);
+        await page.locator("#points-panel > summary").click();
         await page.locator("#depart-gps").click();
         assert.match(await page.locator("#points-itineraire").innerText(), /Position GPS actuelle/,
             "Le clic sur le départ GPS met à jour le trajet affiché.");

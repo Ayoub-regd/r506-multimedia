@@ -94,8 +94,13 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
     } catch (erreur) {
         throw new Error("WebGL2 indisponible : " + (erreur?.message || "initialisation impossible."));
     }
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
-    map.on("error", event => journaliser("MAP", "warn", "Erreur de chargement d’une ressource cartographique.", 10000));
+    try {
+        map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
+        map.on("error", event => journaliser("MAP", "warn", "Erreur de chargement d’une ressource cartographique.", 10000));
+    } catch (erreur) {
+        try { map.remove(); } catch {}
+        throw erreur;
+    }
 
     return attendreChargement(map).then(() => {
         const couchesBase = map.getStyle().layers.map(layer => layer.id);
@@ -205,6 +210,9 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
             },
             remove() { map.remove(); },
         };
+    }).catch(erreur => {
+        try { map.remove(); } catch {}
+        throw erreur;
     });
 }
 
@@ -232,10 +240,12 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
             if (fitted) map.fitBounds(L.latLngBounds(currentRoute.points), { padding: [32, 32], maxZoom: 17 });
         }
         for (const point of points) {
+            const contenu = document.createElement("span");
+            contenu.textContent = String(point.role === "depart" ? "Départ"
+                : point.role === "destination" ? "Arrivée" : point.nom ?? "");
             L.circleMarker(point, { radius: 8, color: "white", weight: 2,
                 fillColor: point.role === "depart" ? "#07805d" : point.role === "destination" ? "#d43d38" : "#7742df",
-                fillOpacity: 1, interactive: false }).bindTooltip(point.role === "depart" ? "Départ"
-                    : point.role === "destination" ? "Arrivée" : point.nom).addTo(couches);
+                fillOpacity: 1, interactive: false }).bindTooltip(contenu).addTo(couches);
         }
         if (currentPosition) {
             L.circle(currentPosition, { radius: currentPosition.accuracy ?? 0, color: "#08795e", weight: 2,
@@ -268,8 +278,13 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
 }
 
 export async function creerCarte({ element, centre, journaliser, onSelection }) {
-    const forcerLeaflet = new URLSearchParams(location.search).get("carte") === "leaflet";
-    if (!forcerLeaflet) {
+    const choix = new URLSearchParams(location.search).get("carte");
+    const connexion = navigator.connection;
+    const reseauEconome = connexion?.saveData === true || ["slow-2g", "2g"].includes(connexion?.effectiveType);
+    const ecranTactile = matchMedia("(max-width: 730px)").matches
+        || matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    const prefereLeaflet = choix === "leaflet" || (choix !== "maplibre" && (ecranTactile || reseauEconome));
+    if (!prefereLeaflet) {
         let controleur;
         try {
             await chargerCSS("maplibre-css", "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css");
@@ -281,6 +296,8 @@ export async function creerCarte({ element, centre, journaliser, onSelection }) 
             controleur?.remove?.();
             journaliser("MAP", "warn", "MapLibre indisponible; passage à Leaflet : " + String(erreur?.message || "erreur d’initialisation").slice(0, 100));
         }
+    } else {
+        journaliser("MAP", "info", choix === "leaflet" ? "Carte Leaflet sélectionnée explicitement." : "Carte Leaflet légère sélectionnée pour écran tactile ou connexion économe.");
     }
     await Promise.all([
         chargerCSS("leaflet-css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"),

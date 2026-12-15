@@ -1,5 +1,13 @@
 # Changements TD5
 
+## Simplification mobile et état de publication — 15 décembre 2026
+
+- L’écran de navigation donne la priorité à la recherche, à la carte et aux commandes GPS; l’aide est compacte, les options GPS secondaires et les détails de route sont repliés ou masqués tant qu’ils ne sont pas utiles.
+- Sur téléphone, écran tactile ou connexion économe, le plan Leaflet est choisi par défaut. MapLibre et ses quatre vues sont conservés sur grand écran et pour les contrôles explicites.
+- La boussole et la vue AR sont signalées « en préparation » et désactivées dans l’interface; aucun capteur, flux caméra ou moteur Babylon.js n’est démarré.
+- Recettes Chromium locales : 19 tests unitaires, parcours GPS/recherche/routage, trois formats responsive et régression MapLibre/quatre vues réussis. L’inspection Pages révèle que l’ancienne interface est toujours publiée : recherche à y=352 px et carte à y=835 px en 390×844, contre y=58 px et y=113 px localement. Les changements restent locaux, sans commit ni push.
+- Les tuiles des captures responsive sont simulées; un contrôle sur appareil physique et une publication autorisée restent nécessaires.
+
 ## Ajustements responsive téléphone — 13 décembre 2026
 
 - Le guide démarre replié afin de garder la recherche visible sans défilement sur les formats portrait contrôlés.

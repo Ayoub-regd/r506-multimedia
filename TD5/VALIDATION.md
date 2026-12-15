@@ -87,8 +87,8 @@ Les sorties réelles détaillées et horodatées sont sous `logs/raw/` et réfé
 
 - Playwright a contrôlé l’absence de débordement horizontal aux huit largeurs indiquées. Des captures locales ont aussi été prises à 390 × 844 (mobile) et 1280 px (ordinateur), puis inspectées visuellement; la carte, le panneau de recherche, le guide et le guidage sont lisibles.
 - **Preuve historique, déploiement antérieur :** l’index `https://ayoub-regd.github.io/r506-multimedia/` et la page `https://ayoub-regd.github.io/r506-multimedia/TD5/` avaient répondu HTTP 200 lors d’une recette précédente. Ces réponses ne prouvent pas que les fichiers ajoutés dans la présente série étaient servis.
-- **Série actuelle publiée :** commit `098948fc3a4e76e182cb9a32741961cff0daaf34`, poussé sur `origin/main`. Après le push, `monuments.html`, `monuments.js` et `assets/eiffel-tower-light.glb` ont chacun répondu HTTP 200 depuis GitHub Pages. Le SHA-256 téléchargé correspond octet pour octet au fichier local du commit pour ces trois ressources; la réponse GLB fait 1 593 236 octets et porte le type `model/gltf-binary`. Les URL vérifiées et empreintes sont dans `docs/COMMANDES.md`.
-- Cette preuve concerne le nouveau contenu servi. Les contrôles HTTP précédents restent classés comme observations historiques et ne servent pas à établir la publication de cette série.
+- **Publication antérieure vérifiée :** le commit `098948fc3a4e76e182cb9a32741961cff0daaf34` avait été poussé sur `origin/main`. Après ce push, `monuments.html`, `monuments.js` et `assets/eiffel-tower-light.glb` avaient répondu HTTP 200 depuis GitHub Pages et leurs empreintes SHA-256 correspondaient aux fichiers locaux de ce commit. Le GLB faisait 1 593 236 octets. Cette preuve est historique et ne décrit pas la révision simplifiée actuelle. Les URL vérifiées et empreintes de cette campagne sont dans `docs/COMMANDES.md`.
+- Les contrôles HTTP de cette section prouvent uniquement ce qui était servi lors de leur exécution. La vérification du 15 décembre ci-dessous constate que GitHub Pages sert encore l’interface publiée antérieurement.
 
 ## Limites et essais encore nécessaires
 
@@ -110,9 +110,9 @@ npm test
 
 `npm test` exécute d’abord les tests unitaires puis lance le serveur de test et Playwright. Le lanceur ferme son serveur à la fin. Pour les seuls calculs : `node --test navigation.test.mjs` depuis ce même dossier.
 
-## État Git
+## État Git lors de la campagne publiée antérieure
 
-Le commit de cette série est `098948fc3a4e76e182cb9a32741961cff0daaf34` sur `main`, poussé vers `origin/main`. Les changements sont limités à `TD5/`; TD1–TD4, `index.html` racine et `README.md` racine ne sont pas modifiés.
+À cette étape, le commit `098948fc3a4e76e182cb9a32741961cff0daaf34` était sur `main` et poussé vers `origin/main`. Cet état est historique. Au 15 décembre, la révision simplifiée est uniquement dans l’arbre de travail local; l’état Git courant est décrit dans la revalidation mobile et aucune publication n’a été faite.
 
 ## Campagne ciblée depuis la base `5aa76fcd0212624ed8d0a94772ee5be893858b8a`
 
@@ -205,6 +205,59 @@ Les annonces de navigation ont été vérifiées séparément avec `SpeechSynthe
 
 Le test unitaire ciblé `node --test TD5/tests/annonces.test.mjs` passe aussi, 3/3 : muet par défaut, pas de répétition sur 500 états GPS, erreur tardive isolée, annulation à la désactivation et repli sans API.
 
+## Revalidation après retour sur l’ergonomie mobile — 15 décembre 2026
+
+Le travail local simplifie l’écran d’accueil et donne la priorité à la recherche, à la carte et aux actions GPS. Sur écrans tactiles et connexions limitées, le plan Leaflet est sélectionné par défaut. Les points et consignes sont repliés jusqu’à ce qu’un trajet existe. Boussole et AR affichent « En préparation » et sont désactivées; la recette confirme qu’elles ne démarrent pas les capteurs, la caméra ou Babylon.js.
+
+| Vérification | Résultat observé | Limite |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | Code `0`, stderr vide, 19/19 tests Node et parcours Chromium essentiels. Recherche et route simulées; interactions GPS, arrêt/redémarrage, options et simulation vérifiées. | IGN/routage interceptés; ni réseau public ni GPS réel. Logs `logs/raw/mobile-ux-20261215-essentiel.*`. |
+| `node .\TD5\tests\responsive-visuel.mjs` | Code `0`, stderr vide. 320×568 : carte 216 px visibles; 390×844 : 321 px; 844×390 : 128 px. Dans les trois cas, largeur document=viewport, Leaflet actif, boutons principaux visibles, panneaux vides masqués, aucune cible sous 44 px. | Chromium émulé et tuiles SVG fictives; ne prouve pas l’affichage des fonds sur mobile. Captures finales `docs/preuves/TD5-RESPONSIVE-*-20261214230619.png`. |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | Code `0`, stderr vide. Test ciblé de conservation MapLibre : route à trois points visible au zoom dans les quatre vues; basculer de vue ne relance pas le routage. | Test navigateur simulé; ne signifie pas que MapLibre est le défaut tactile. |
+| `git diff --check` | Code `0`, aucune erreur de whitespace. | Contrôle du diff local uniquement. |
+
+La première tentative responsive avait un sélecteur de test erroné; corrigé puis relancé. L’inspection a également révélé l’invisibilité des actions en paysage très bas et le texte Destination tronqué sur écran étroit; CSS corrigé et recette relancée avec succès. Les logs bruts contiennent les sorties exactes, stderr et codes de sortie. L’application n’a pas été publiée : GitHub Pages sert toujours la révision précédemment publiée. Aucun smartphone physique n’est disponible pour confirmer les permissions, le GPS et les performances réels.
+
+### Contrôle de la version publique
+
+Playwright a ouvert `https://ayoub-regd.github.io/r506-multimedia/TD5/` : page HTTP 200, `navigator.css` HTTP 200, police calculée `system-ui, sans-serif`, zéro erreur console et six avertissements. Au viewport 390×844, l’ancienne page a une hauteur de document de 2 501 px; recherche à y=352 px, carte à y=835 px, action GPS à y=1 420 px et calcul à y=1 612 px. Le moteur observé est MapLibre; la page charge ses ressources et le style OpenFreeMap. L’ancien contenu comprend toujours l’aide longue et les commandes AR/boussole actives. Cela reproduit le défaut d’ergonomie publié. La feuille CSS ne manque pas à cette URL.
+
+À viewport égal dans la version locale : recherche y=58 px, carte y=113 px, 321 px de carte visibles, moteur Leaflet et actions principales visibles. Les mesures locales proviennent de `node .\TD5\tests\responsive-visuel.mjs` avec tuiles de test; elles ne valident pas le téléchargement réel des tuiles sur un téléphone. La recette publique est une inspection de navigateur via Playwright MCP; le connecteur ne fournit pas de stdout, stderr ni code de processus. Les actions locales restent non publiées car le commit/push est soumis à autorisation explicite.
+
 ## Incident de feuille CSS publiée — 14 décembre 2026
 
 La capture mobile a révélé une page non stylée : GitHub Pages renvoyait `style.css` vide (HTTP 200, 0 octet), alors que le commit et Raw GitHub contenaient 7 220 octets. Le CSS a été renommé `navigator.css`. Après publication du commit `3c5f6a39e93e366d008f7e2afca6910df0366a17`, Pages sert le nouveau fichier en HTTP 200 avec 7 220 octets et un SHA-256 identique au fichier local. Chromium à 390×844 applique 80 règles CSS, utilise system-ui, ne présente pas de débordement horizontal et affiche la carte MapLibre; aucune erreur JavaScript n’est observée. Le build Pages s’est terminé avec succès (run 49352586656). Six avertissements du style MapLibre ne bloquent pas le rendu.
+
+## Simplification ergonomique mobile — 14 décembre 2026
+
+L’écran principal place la recherche et la carte en premier; l’aide, les points et les consignes restent repliés. En émulation 390×844, la recherche commence à y=178 et la carte à y=240, avec 439 px de carte visibles. Avant cette modification, la mesure était `searchTop=353`, `mapTop=792`, `visibleMapHeight=52`; la carte était presque entièrement repoussée sous le premier écran. La liste des étapes reste consultable après ouverture explicite.
+
+La boussole et l’AR portent le statut « en préparation » et leurs boutons sont désactivés. Le parcours de transition vérifie qu’ils ne sollicitent ni `getUserMedia`, ni permission d’orientation, ni ressource Babylon.js. Les fichiers sources et les tests mathématiques de cap/caméra sont conservés. Le GPS, la recherche, la carte, le routage piéton, la simulation et les options vocales restent distincts de cette désactivation.
+
+| Commande exacte | Entrées et stdout observés | stderr / code |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | Entrée : viewport simulé 390×844; géolocalisation Chromium, IGN, OSRM/FOSSGIS et tuiles interceptés avec données fictives; clics Aide, Rechercher, résultats, calcul, GPS, recentrage, départ GPS, simulation, arrêt et transitions de page. stdout : `tests 19`, `pass 19`, `fail 0`; la recette Chromium confirme tracé `900 m · Durée estimée 12 min`, une requête de routage, arrêt/redémarrage GPS, détails repliés et absence de démarrage AR/capteur. Sortie complète : `logs/raw/ux-ergonomie-20261214-02.stdout.txt`. | stderr vide; code `0`. Fichier brut exclu de Git : `logs/raw/ux-ergonomie-20261214-02.stderr.txt`; code dans `.exit.txt`. |
+| `node .\TD5\tests\responsive-visuel.mjs` | Trois viewports avec tuiles SVG fictives. stdout : `320x568: viewport=320x568, documentWidth=320, guideOpen=false, guideHeight=58, searchTop=178, mapTop=240, map=306x295, visibleMapHeight=295, smallTargets=[]`; `390x844: viewport=390x844, documentWidth=390, guideOpen=false, guideHeight=58, searchTop=178, mapTop=240, map=376x439, visibleMapHeight=439, smallTargets=[]`; `844x390: viewport=844x390, documentWidth=844, guideOpen=false, guideHeight=58, searchTop=139, mapTop=201, map=810x272, visibleMapHeight=189, smallTargets=[]`. Captures générées sous `docs/preuves/TD5-RESPONSIVE-*-20261214223127.png`. | stderr vide; code `0`. Émulation Chromium; aucun téléphone physique testé. |
+| Première exécution de `npm.cmd --prefix TD5/tests run test:essentiel` | stdout : 19/19 tests Node et le parcours essentiel passés. Le scénario de transition attendait que `#annonces-vocales` soit visible alors qu’il se trouve à juste titre dans « Options », replié. | stderr : `locator.waitFor: Timeout 30000ms exceeded` puis `waiting for locator('#annonces-vocales') to be visible`; code `1`. Défaut du test, pas de l’application. Après correction en attente d’état `attached`, scénario ciblé et suite complète réussis. |
+| `node .\TD5\tests\lancer.mjs --transitions-ciblees` après correction | stdout : `[TEST] Navigateur chromium 158.0.8127.108.` puis `[TEST] Suivi GPS simulé arrêté lors des navigations et après arrêt manuel; AR/boussole désactivés sans appel caméra, permission capteur ni chargement Babylon.js.` | stderr vide; code `0`. |
+
+Cette validation ne prouve pas le fonctionnement d’un GPS ou d’une caméra physique. AR et boussole ne sont actuellement pas offertes aux utilisateurs. Aucun commit ni push n’a été effectué; GitHub Pages continue donc d’afficher la version publiée précédente.
+
+## Actualisation des 23 tâches après réduction du périmètre — 15 décembre 2026
+
+Le tableau du 13 décembre reste conservé comme photographie historique. Cette mise à jour remplace les statuts des tâches affectées par la simplification et les mesures mobiles récentes; les autres statuts ne sont pas revalidés ici.
+
+| Tâche actualisée | Statut actuel | Résultat et preuve actuelle |
+|---|---|---|
+| T06 — Cartographie et fonds | REUSSI AVEC RÉSERVE | Leaflet en plan est le choix tactile. La route et les points restent visibles dans les quatre vues MapLibre du scénario `--stabilisation`; satellite/hybride restent expérimentaux en raison des tuiles incomplètes déjà observées. |
+| T09 — Secrets et chemins personnels | REUSSI AVEC RÉSERVE | Scan de FINAL11 : 53 fichiers texte. Aucun motif de secret, chemin utilisateur Windows ou adresse courriel n’a été détecté. Le contrôle utilise une liste de motifs. Il ne constitue pas une preuve cryptographique ni une détection exhaustive de toute donnée sensible. |
+| T14 — Simulation | REUSSI AVEC RÉSERVE | La simulation simple reste dans « Options » et est vérifiée dans `test:essentiel`; elle ne fait pas partie du parcours de navigation principal. Les commandes et l’exemple fictif sont identifiés. La simulation avancée n’est pas un critère bloquant du périmètre réduit. |
+| T16 — Monument 3D | REUSSI AVEC RÉSERVE | Le prototype isolé ne présente que la Tour Eiffel, testé antérieurement; il n’est pas ancré dans le monde réel ni intégré à l’AR de navigation. La recherche d’un catalogue mondial n’est pas incluse dans cette livraison. |
+| T18 — Caméra et AR | NON APPLICABLE à l’interface livrée | AR et boussole sont désactivées et signalées « en préparation ». `test:essentiel` et `--transitions-ciblees` confirment qu’un clic depuis l’interface ne demande pas les permissions caméra/orientation et ne charge pas Babylon.js. Les anciens tests de cycle de vie des modules restent des preuves historiques, pas une promesse de fonction active. Aucun essai physique n’est déclaré. |
+| T19 — Performance avancée | NON APPLICABLE | Les mesures de charge, mémoire et fluidité physique ne sont pas requises par le périmètre réduit; les anciennes mesures headless ne sont pas présentées comme des mesures de téléphone. |
+| T20 — Ergonomie mobile et accessibilité | REUSSI AVEC RÉSERVE | Recette actuelle en Chromium simulé à 320×568, 390×844 et 844×390 : aucune largeur supérieure au viewport, actions principales visibles, sections vides masquées et aucune cible contrôlée sous 44 px. Carte visible : 216, 321 et 128 px. Captures finales `TD5-RESPONSIVE-*-20261214230619.png`; les tuiles sont fictives et aucun smartphone n’a été testé. |
+| T21 — Périmètre Git et relecture | REUSSI | `HEAD=origin/main=1670d024c3bf57ebf1872f53263d890d72987eab`; aucun fichier suivi hors TD5 modifié, aucun fichier TD1–TD4 modifié, aucun changement indexé, `git diff --check` code 0. `.codex-attachments/` existait hors paquet et a été laissé intact. Aucun commit/push. |
+| T22 — Recette finale réduite | REUSSI AVEC RÉSERVE | Recette courante `test:essentiel` : 19/19 tests Node et parcours Chromium, code 0; `responsive-visuel.mjs` code 0 sur trois formats; `lancer.mjs --stabilisation` code 0 pour le maintien du trajet MapLibre. Les réponses API, GPS et tuiles sont simulées dans les parcours concernés; les tests physiques restent à faire. La suite exhaustive antérieure n’a pas été relancée après les seules modifications documentaires. |
+| T23 — Archive et contrôle de confidentialité | REUSSI | Archive 16 FINAL11 dans le Drive privé. Elle contient 119 fichiers source, 119 empreintes vérifiées après extraction et 120 entrées ZIP. Aucune entrée interdite ni aucun écart de hash n’a été détecté. Le scan en lecture seule a examiné 53 fichiers texte. Aucun motif de secret, chemin utilisateur ou adresse courriel n’a été détecté. Taille de l’archive : 19 631 565 octets. SHA-256 : `d0b838df38fd3a7f2cb487adff1368a7de1fce5cff0ad4945190eb0c6e3ef1d5`. Le même reçu figure dans l’index Drive, hors ZIP. |
+
+Les résultats T18, T19 et T20 sont ainsi explicitement distingués : l’AR active et les tests avancés sont hors périmètre, la sécurité de son état désactivé est vérifiée, et le responsive est validé en émulation seulement. Aucun de ces statuts ne vaut preuve de compatibilité physique Android/iOS.

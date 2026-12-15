@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f4f7f6">
     <title>AR Navigator — TD5</title>
     <link rel="stylesheet" href="./navigator.css">
     <script type="module" src="./app.js"></script>
@@ -10,118 +11,127 @@
 <body>
 <main>
     <header>
-        <div><h1>AR Navigator</h1><p>Navigation à pied</p></div>
-        <a class="lien-monument" href="./monuments.html">Explorer la Tour Eiffel en 3D</a>
+        <h1>AR Navigator</h1>
+        <details id="guide-utilisation" class="guide">
+            <summary aria-label="Afficher l’aide">Aide</summary>
+            <p>Recherchez une destination, touchez « Ma position », puis « Calculer l’itinéraire ». Pour un départ manuel, choisissez « Départ » dans la liste ou touchez la carte.</p>
+        </details>
         <strong id="mode" class="mode">Mode réel</strong>
     </header>
-    <p id="connexion" role="status" hidden>Hors connexion. Les services en ligne peuvent être indisponibles.</p>
-    <details id="guide-utilisation" class="guide">
-        <summary>Guide de démarrage — comment utiliser l’application ?</summary>
-        <div class="guide-contenu">
-            <ol class="guide-etapes">
-                <li><strong>Préparer le trajet.</strong> Choisissez Départ, Destination ou Étape intermédiaire avant de cliquer sur la carte ou de sélectionner un résultat IGN. Le trajet peut être planifié sans GPS. « Démarrer le GPS » demande votre position; « Recentrer » ramène la carte sur votre position reçue. « Utiliser le GPS comme départ » copie cette position dans le trajet. Une précision trop faible suspend le guidage en direct, pas le calcul de l’itinéraire.</li>
-                <li><strong>Ajouter des étapes.</strong> Sélectionnez « Étape intermédiaire », recherchez un lieu puis choisissez un résultat. Le trajet complet est recalculé dans l’ordre départ → étapes → destination. Supprimez une étape dans la liste si nécessaire.</li>
-                <li><strong>Calculer et voir le trajet.</strong> Appuyez sur « Calculer l’itinéraire » pour afficher la géométrie piétonne OSRM/FOSSGIS, sa distance, sa durée estimée et les consignes fournies par le service. Le tracé garde un contour contrasté au zoom. « Recalculer » reprend les points listés.</li>
-                <li><strong>Suivre la direction.</strong> « Activer la boussole » demande l’autorisation des capteurs et fait tourner la flèche selon l’orientation du téléphone. Tenez-le redressé, écran face à vous.</li>
-                <li><strong>Ouvrir la vue AR.</strong> Autorisez la caméra si le navigateur le demande. La flèche 3D indique la direction sur la vidéo; elle n’est pas fixée sur un objet réel. « Fermer » coupe la caméra. Cette fonction demande une page HTTPS sur smartphone.</li>
-                <li><strong>Essayer la simulation.</strong> « Simuler un trajet » parcourt la route calculée à 1,3 m/s de référence. Réglez la vitesse, mettez en pause ou rejouez. Sans route calculée, un exemple local à Nice est affiché et annoncé comme tel. « Quitter la simulation » restaure le plan; les capteurs restent arrêtés.</li>
-            </ol>
-            <p class="guide-note"><strong>Annonces vocales :</strong> activez-les avec le bouton prévu. Elles signalent le calcul du trajet, un écart, l’approche et une arrivée probable. Elles ne donnent pas d’instruction de virage.</p>
-            <p class="guide-note"><strong>État des fonctions :</strong> <strong>Disponible</strong> : recherche IGN, itinéraire piéton avec distance/durée/consignes, plan et simulation locale. <strong>Expérimental</strong> : GPS, boussole, caméra/AR, voix, vues satellite/hybride/3D et modèle du monument; le résultat dépend du navigateur, de l’appareil et des services. Des tuiles satellite/hybride incomplètes ont été observées à Paris. Aucun guidage ne garantit une précision de navigation professionnelle.</p>
-            <p><strong>Diagnostic :</strong> consultez l’état des capteurs et des services. « Copier les logs » copie les événements sans adresse ni coordonnées; décochez la case pour arrêter la journalisation.</p>
-        </div>
-    </details>
-    <div class="navigation">
-        <section class="carte-panel" aria-label="Recherche et carte">
-            <label for="type-point">Ajouter comme</label>
-            <select id="type-point">
+    <section class="workspace" aria-label="Navigation piétonne">
+        <div class="recherche-bloc">
+            <label class="visually-hidden" for="type-point">Point à définir</label>
+            <select id="type-point" aria-label="Point à définir">
                 <option value="destination">Destination</option>
                 <option value="depart">Départ</option>
-                <option value="etape">Étape intermédiaire</option>
+                <option value="etape">Étape</option>
             </select>
             <form id="recherche" role="search">
-                <label for="adresse">Adresse ou lieu en France</label>
-                <div class="actions recherche">
-                    <input type="search" id="adresse" minlength="3" maxlength="160" required placeholder="Ex. Place Masséna, Nice">
-                    <button id="chercher">Rechercher</button>
-                    <button id="voix" type="button" aria-describedby="note-voix">Recherche vocale</button>
-                </div>
+                <label class="visually-hidden" for="adresse">Rechercher une adresse ou un lieu en France</label>
+                <input type="search" id="adresse" minlength="3" maxlength="160" required placeholder="Lieu…">
+                <button id="chercher">Rechercher</button>
             </form>
-            <p id="note-voix" class="note-voix">Expérimentale, selon le navigateur. Le navigateur peut envoyer l’audio à son service de reconnaissance. Le texte reconnu est recherché par IGN; vous choisissez ensuite un résultat. Le micro démarre seulement après votre clic.</p>
-            <p id="statut-recherche" role="status"></p>
-            <ul id="resultats" aria-label="Résultats IGN" hidden></ul>
-            <p id="statut-carte" role="status">Le plan est disponible. Les vues satellite, hybride et 3D sont expérimentales; un chargement incomplet des images a été observé à Paris.</p>
-            <label for="vue-carte">Fond de carte</label>
-            <select id="vue-carte" aria-describedby="statut-planification">
-                <option value="plan">Plan</option>
-                <option value="satellite">Satellite IGN · expérimental</option>
-                <option value="hybride">Hybride IGN + noms · expérimental</option>
-                <option value="3d">Plan incliné 3D · expérimental</option>
-            </select>
-            <p id="statut-planification" role="status">Définissez un départ et une destination pour préparer un itinéraire piéton.</p>
-            <div id="carte" role="region" aria-label="Carte de navigation"></div>
-            <h2>Points du trajet</h2>
-            <ol id="points-itineraire" aria-label="Départ, étapes intermédiaires et destination"></ol>
-            <p id="destination" role="status">Aucune destination choisie.</p>
-            <a class="correction" href="https://www.openstreetmap.org/fixthemap">Signaler une erreur dans OpenStreetMap</a>
-        </section>
-        <section class="guidage" aria-labelledby="titre-guidage">
-            <h2 id="titre-guidage">Guidage</h2>
-            <div class="actions">
-                <button id="demarrer">Démarrer le GPS</button>
-                <button id="arreter" disabled>Arrêter le GPS</button>
-                <button id="recentrer" disabled>Recentrer</button>
-                <button id="depart-gps" disabled>Utiliser le GPS comme départ</button>
+            <p id="statut-recherche" class="status" role="status"></p>
+            <ul id="resultats" aria-label="Résultats de recherche" hidden></ul>
+        </div>
+        <div id="carte" role="region" aria-label="Carte interactive"></div>
+        <p id="statut-carte" class="status" role="status">Chargement du plan…</p>
+        <p id="connexion" role="status" hidden>Hors connexion.</p>
+        <div class="commandes">
+            <div class="actions actions-gps" aria-label="Commandes GPS">
+                <button id="demarrer" type="button">Ma position</button>
+                <button id="arreter" type="button" disabled>Arrêter GPS</button>
             </div>
-            <p id="statut-gps" role="status">GPS inactif.</p>
-            <div class="actions">
-                <button class="primaire" id="calculer" disabled>Calculer l’itinéraire</button>
-                <button id="orientation">Activer la boussole</button>
-            </div>
-            <p id="statut-trajet" role="status">Choisissez un départ et une destination puis calculez le trajet. Le GPS est facultatif pour la planification.</p>
-            <p id="resume-trajet" class="resume-trajet" hidden></p>
-            <h3 id="titre-etapes">Étapes de l’itinéraire</h3>
-            <ol id="etapes-itineraire" class="etapes-itineraire" aria-labelledby="titre-etapes" hidden></ol>
-            <p id="fin-trajet" class="fin-trajet" role="status" hidden></p>
-            <div class="actions">
-                <button id="annonces-vocales" type="button" aria-pressed="false">Activer les annonces vocales</button>
-            </div>
-            <p id="annonces-statut" role="status">Les annonces vocales sont facultatives et désactivées au départ.</p>
-            <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
-            <p id="direction">Direction indisponible.</p>
-            <p id="indication">Le guidage s’actualise avec la position et le cap du téléphone.</p>
-            <p id="statut-orientation" role="status"></p>
-            <div class="actions">
-                <button id="ouvrir-ar">Ouvrir la vue AR</button>
-                <button id="demo" type="button" aria-describedby="statut-demo">Simuler un trajet</button>
-            </div>
-            <p id="statut-demo" class="guide-note" role="status">La simulation suit l’itinéraire calculé. Sans itinéraire, un exemple local à Nice est utilisé et clairement signalé.</p>
-            <div id="commandes-demo" hidden>
-                <p>Vitesse de marche de référence : 1,3 m/s. La simulation n’utilise aucun GPS, capteur ou appel de routage.</p>
-                <p id="demo-attribution" class="guide-note"></p>
-                <p id="temps-demo" aria-live="off">Temps de simulation : 0 min</p>
+            <details id="options-gps" class="details-secondaires">
+                <summary>Options GPS</summary>
                 <div class="actions">
-                    <button id="pause-demo">Pause</button>
-                    <button id="rejouer">Rejouer</button>
+                    <button id="recentrer" type="button" disabled>Recentrer la carte</button>
+                    <button id="depart-gps" type="button" disabled>Utiliser ma position comme départ</button>
                 </div>
-                <label for="vitesse-demo">Vitesse de simulation</label>
-                <select id="vitesse-demo">
-                    <option value="1">×1 · marche normale</option>
-                    <option value="2">×2</option><option value="5">×5</option><option value="10">×10</option>
+            </details>
+            <p id="statut-gps" class="status" role="status">GPS inactif.</p>
+            <button class="primaire calculer" id="calculer" type="button" disabled>Calculer l’itinéraire</button>
+            <p id="statut-trajet" class="status" role="status">Choisissez un départ et une destination.</p>
+            <p id="resume-trajet" class="resume-trajet" hidden></p>
+            <p id="fin-trajet" class="fin-trajet" role="status" hidden></p>
+            <p id="destination" class="visually-hidden" role="status">Aucune destination choisie.</p>
+            <p id="statut-planification" class="status visually-hidden" role="status"></p>
+        </div>
+        <details id="points-panel" class="details-trajet" hidden>
+            <summary>Points du trajet</summary>
+            <ol id="points-itineraire" aria-label="Départ, étapes intermédiaires et destination"></ol>
+        </details>
+        <details id="consignes-trajet" class="details-trajet" hidden>
+            <summary id="titre-etapes">Étapes détaillées</summary>
+            <ol id="etapes-itineraire" hidden></ol>
+        </details>
+    </section>
+    <details id="options-avancees" class="options">
+        <summary>Options</summary>
+        <div class="options-contenu">
+            <section class="bloc-option">
+                <h2>Recherche vocale</h2>
+                <button id="voix" type="button" aria-describedby="note-voix">Recherche vocale</button>
+                <p id="note-voix">Expérimentale. Le microphone ne démarre qu’après le clic.</p>
+            </section>
+            <section class="bloc-option">
+                <h2>Carte</h2>
+                <label for="vue-carte">Fond de carte</label>
+                <select id="vue-carte" aria-describedby="statut-carte">
+                    <option value="plan">Plan</option>
+                    <option value="satellite">Satellite IGN · expérimental</option>
+                    <option value="hybride">Hybride IGN · expérimental</option>
+                    <option value="3d">Vue inclinée · expérimentale</option>
                 </select>
-                <label for="mode-cap-demo">Cap simulé</label>
-                <select id="mode-cap-demo"><option value="automatique">Suivre le trajet</option><option value="manuel">Choisir un cap</option></select>
-                <label for="cap-demo" id="libelle-cap-demo" hidden>Cap manuel (°)</label>
-                <input id="cap-demo" type="range" min="0" max="359" value="0" hidden>
-            </div>
-        </section>
-    </div>
-    <details id="diagnostic">
+                <a class="correction" href="https://www.openstreetmap.org/fixthemap">Signaler une erreur de carte</a>
+            </section>
+            <section class="bloc-option">
+                <h2>Guidage vocal</h2>
+                <button id="annonces-vocales" type="button" aria-pressed="false">Activer les annonces</button>
+                <p id="annonces-statut" class="status" role="status">Désactivées.</p>
+            </section>
+            <section class="bloc-option">
+                <h2>AR et boussole</h2>
+                <p id="statut-ar-ui" class="status">En préparation. La caméra et les capteurs ne sont pas utilisés dans cette version.</p>
+                <div hidden>
+                    <button id="ouvrir-ar" type="button" disabled>AR · en préparation</button>
+                    <button id="orientation" type="button" disabled>Boussole · en préparation</button>
+                    <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
+                    <p id="direction">Direction indisponible.</p>
+                    <p id="indication"></p>
+                    <p id="statut-orientation" role="status">Boussole en préparation.</p>
+                </div>
+            </section>
+            <section class="bloc-option">
+                <h2>Simulation</h2>
+                <p id="statut-demo" class="status" role="status">Simulation locale; sans trajet, exemple local fictif.</p>
+                <button id="demo" type="button" aria-describedby="statut-demo">Simuler un trajet</button>
+                <div id="commandes-demo" hidden>
+                    <p>Simulation fictive. Aucun GPS ni routage n’est utilisé.</p>
+                    <p id="demo-attribution"></p>
+                    <p id="temps-demo" aria-live="off">Temps : 0 min</p>
+                    <div class="actions"><button id="pause-demo" type="button">Pause</button><button id="rejouer" type="button">Rejouer</button></div>
+                    <label for="vitesse-demo">Vitesse</label>
+                    <select id="vitesse-demo"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select>
+                    <label for="mode-cap-demo">Cap simulé</label>
+                    <select id="mode-cap-demo"><option value="automatique">Automatique</option><option value="manuel">Manuel</option></select>
+                    <label for="cap-demo" id="libelle-cap-demo" hidden>Cap (°)</label>
+                    <input id="cap-demo" type="range" min="0" max="359" value="0" hidden>
+                </div>
+            </section>
+            <section class="bloc-option">
+                <h2>Monument 3D</h2>
+                <p>Prototype expérimental : Tour Eiffel uniquement.</p>
+                <a class="lien-monument" href="./monuments.html">Ouvrir le prototype 3D</a>
+            </section>
+        </div>
+    </details>
+    <details id="diagnostic" class="diagnostic">
         <summary>Diagnostic</summary>
         <dl id="etat-diagnostic"></dl>
-        <label><input id="activer-logs" type="checkbox" checked> Journaliser les événements</label>
-        <button id="copier">Copier les logs</button>
-        <p id="copie" role="status"></p>
+        <label><input id="activer-logs" type="checkbox" checked> Journaliser</label>
+        <button id="copier" type="button">Copier les logs</button>
+        <p id="copie" class="status" role="status"></p>
         <pre id="journal"></pre>
     </details>
 </main>
@@ -130,11 +140,7 @@
     <canvas id="canvas-ar" aria-hidden="true"></canvas>
     <div class="ar-contenu">
         <div class="ar-barre"><h2 id="titre-ar">Vue AR</h2><button id="fermer-ar" autofocus>Fermer</button></div>
-        <div id="ar-aide">
-            <span id="fleche-ar" class="fleche" aria-hidden="true" hidden></span>
-            <p id="etat-ar" role="status"></p>
-            <p id="indication-ar"></p>
-        </div>
+        <div id="ar-aide"><span id="fleche-ar" class="fleche" aria-hidden="true" hidden></span><p id="etat-ar" role="status"></p><p id="indication-ar"></p></div>
     </div>
 </dialog>
 </body>

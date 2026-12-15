@@ -72,6 +72,7 @@ export default async function verifierStabilisation(browser, base) {
         });
         const url = new URL(base);
         url.searchParams.set("test", "1");
+        url.searchParams.set("carte", "maplibre");
         await page.goto(url.href, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => document.querySelector("#carte .maplibregl-canvas"));
         assert.ok(await page.locator("#type-point").count(), "Choix du rôle départ, étape ou destination.");
