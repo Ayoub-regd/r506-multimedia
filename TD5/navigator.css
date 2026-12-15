@@ -42,6 +42,8 @@ input[type="search"] { width: 100%; min-width: 0; }
 #resultats { grid-column: 1 / -1; display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
 #resultats button { width: 100%; min-height: 48px; text-align: left; }
 .commandes { display: grid; gap: .45rem; }
+.bandeau-simulation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; padding: .5rem .65rem; border: 1px solid #e8c66c; border-radius: .6rem; background: #fff3d4; color: #594100; font-size: .9rem; }
+.bandeau-simulation button { min-height: 44px; }
 .resume-trajet { padding: .6rem .75rem; border-radius: .6rem; background: #e0f0eb; font-weight: 700; }
 .fin-trajet { padding: .55rem .7rem; border-radius: .55rem; background: #fff3d4; color: #594100; font-size: .9rem; }
 details { min-width: 0; padding: .5rem .75rem; border: 1px solid var(--trait); border-radius: .7rem; background: var(--surface); }

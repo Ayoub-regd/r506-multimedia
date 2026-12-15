@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f4f7f6">
+    <link rel="icon" href="data:,">
     <title>AR Navigator — TD5</title>
     <link rel="stylesheet" href="./navigator.css">
     <script type="module" src="./app.js"></script>
@@ -37,6 +38,10 @@
         <div id="carte" role="region" aria-label="Carte interactive"></div>
         <p id="statut-carte" class="status" role="status">Chargement du plan…</p>
         <p id="connexion" role="status" hidden>Hors connexion.</p>
+        <div id="bandeau-simulation" class="bandeau-simulation" role="status" hidden>
+            <span>Simulation active · recherche verrouillée.</span>
+            <button id="quitter-simulation" type="button">Quitter la simulation</button>
+        </div>
         <div class="commandes">
             <div class="actions actions-gps" aria-label="Commandes GPS">
                 <button id="demarrer" type="button">Ma position</button>
@@ -76,13 +81,16 @@
             </section>
             <section class="bloc-option">
                 <h2>Carte</h2>
-                <label for="vue-carte">Fond de carte</label>
-                <select id="vue-carte" aria-describedby="statut-carte">
-                    <option value="plan">Plan</option>
-                    <option value="satellite">Satellite IGN · expérimental</option>
-                    <option value="hybride">Hybride IGN · expérimental</option>
-                    <option value="3d">Vue inclinée · expérimentale</option>
-                </select>
+                <div id="choix-vue-carte">
+                    <label for="vue-carte">Fond de carte</label>
+                    <select id="vue-carte" aria-describedby="statut-carte">
+                        <option value="plan">Plan</option>
+                        <option value="satellite">Satellite IGN · expérimental</option>
+                        <option value="hybride">Hybride IGN · expérimental</option>
+                        <option value="3d">Vue inclinée · expérimentale</option>
+                    </select>
+                </div>
+                <p id="note-vues-carte" class="status" hidden>Avec Leaflet, seul le plan 2D est disponible.</p>
                 <a class="correction" href="https://www.openstreetmap.org/fixthemap">Signaler une erreur de carte</a>
             </section>
             <section class="bloc-option">
@@ -92,15 +100,13 @@
             </section>
             <section class="bloc-option">
                 <h2>AR et boussole</h2>
-                <p id="statut-ar-ui" class="status">En préparation. La caméra et les capteurs ne sont pas utilisés dans cette version.</p>
-                <div hidden>
-                    <button id="ouvrir-ar" type="button" disabled>AR · en préparation</button>
-                    <button id="orientation" type="button" disabled>Boussole · en préparation</button>
-                    <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
-                    <p id="direction">Direction indisponible.</p>
-                    <p id="indication"></p>
-                    <p id="statut-orientation" role="status">Boussole en préparation.</p>
-                </div>
+                <p id="statut-ar-ui" class="status">Expérimental. La caméra arrière et la flèche 3D démarrent après votre clic. La flèche donne une indication, sans ancrage réel dans le décor.</p>
+                <button id="ouvrir-ar" type="button">Ouvrir la caméra et la flèche 3D</button>
+                <button id="orientation" type="button">Activer la boussole</button>
+                <div id="boussole" aria-hidden="true"><span id="fleche" class="fleche"></span></div>
+                <p id="direction">Direction indisponible.</p>
+                <p id="indication"></p>
+                <p id="statut-orientation" class="status" role="status">Boussole inactive. Appuyez sur le bouton pour l’activer.</p>
             </section>
             <section class="bloc-option">
                 <h2>Simulation</h2>

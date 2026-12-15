@@ -14,27 +14,29 @@
         <a href="./index.html">Retour à la navigation</a>
     </header>
     <section class="recherche" aria-labelledby="titre-recherche">
-        <h2 id="titre-recherche">Rechercher un monument</h2>
+        <h2 id="titre-recherche">Rechercher un modèle 3D</h2>
         <form id="recherche-monument" role="search">
-            <label for="requete">Nom du monument</label>
+            <label for="requete">Nom du modèle 3D</label>
             <div class="actions">
                 <input id="requete" type="search" minlength="2" maxlength="100" placeholder="Ex. Tour Eiffel" required>
                 <button>Rechercher</button>
             </div>
         </form>
-        <p id="statut" role="status" aria-live="polite">Le catalogue contient actuellement la Tour Eiffel.</p>
+        <p id="statut" role="status" aria-live="polite">Catalogue local expérimental · Tour Eiffel uniquement. La recherche ne consulte pas un catalogue mondial.</p>
         <ul id="resultats" aria-label="Monuments trouvés" hidden></ul>
     </section>
     <section class="carte-monument" aria-labelledby="titre-carte-monument">
         <h2 id="titre-carte-monument">Localisation du monument</h2>
-        <p>Le repère provient du géocodage IGN. Il situe le monument sur la carte; le modèle 3D ci-dessous reste illustratif et n’est pas géoréférencé.</p>
-        <label for="vue-monument">Fond de carte</label>
-        <select id="vue-monument">
-            <option value="plan">Plan</option>
-            <option value="satellite">Satellite IGN</option>
-            <option value="hybride">Hybride IGN + noms</option>
-            <option value="3d">Plan 3D incliné</option>
-        </select>
+        <p>Repère fixe du prototype aux coordonnées de la Tour Eiffel. Le modèle 3D reste illustratif et n’est pas géoréférencé.</p>
+        <div id="choix-vue-monument">
+            <label for="vue-monument">Fond de carte</label>
+            <select id="vue-monument">
+                <option value="plan">Plan</option>
+                <option value="satellite">Satellite IGN · expérimental</option>
+                <option value="hybride">Hybride IGN · expérimental</option>
+                <option value="3d">Plan incliné · expérimental</option>
+            </select>
+        </div>
         <p id="statut-carte-monument" role="status" aria-live="polite">Chargement de la carte…</p>
         <div id="carte-monument" role="region" aria-label="Carte de la Tour Eiffel"></div>
         <a id="itineraire-monument" class="lien-itineraire" href="./index.html">Préparer un itinéraire vers la Tour Eiffel</a>

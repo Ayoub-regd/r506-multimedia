@@ -77,8 +77,12 @@ export default async function verifierEssentiel(browser, base) {
             "La liste des consignes est présente avant le calcul et reste masquée.");
         assert.equal(await page.locator("#etapes-itineraire").isHidden(), true);
         assert.deepEqual(modulesDemo, [], "La fixture de démonstration n’est pas téléchargée au démarrage.");
-        assert.equal(await page.locator("#vue-carte option:disabled").count(), 3,
-            "Le repli Leaflet ne propose que le plan disponible.");
+        await page.waitForFunction(() => document.querySelector("#choix-vue-carte").hidden
+            && !document.querySelector("#note-vues-carte").hidden);
+        assert.equal(await page.locator("#vue-carte").isVisible(), false,
+            "Le menu des vues indisponibles est retiré quand Leaflet est actif.");
+        assert.match(await page.locator("#note-vues-carte").innerText(), /seul le plan 2D est disponible/,
+            "Le panneau explique pourquoi les autres vues n’apparaissent pas.");
         await page.locator("#demo").click();
         await page.waitForFunction(() => document.querySelector("#mode").textContent === "Simulation");
         assert.match(await page.locator("#demo-attribution").innerText(), /Fixture hors ligne/,

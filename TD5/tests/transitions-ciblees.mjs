@@ -31,9 +31,11 @@ export default async function verifierTransitions(browser, base) {
         await page.locator('header a[href="./index.html"]').click();
         await page.locator("#annonces-vocales").waitFor({ state: "attached" });
         await page.locator("#options-avancees > summary").click();
-        assert.equal(await page.locator("#ouvrir-ar").isDisabled(), true);
-        assert.equal(await page.locator("#orientation").isDisabled(), true);
-        assert.match(await page.locator("#statut-ar-ui").innerText(), /En préparation.*caméra et les capteurs ne sont pas utilisés/);
+        assert.equal(await page.locator("#ouvrir-ar").isVisible(), true);
+        assert.equal(await page.locator("#ouvrir-ar").isDisabled(), false);
+        assert.equal(await page.locator("#orientation").isVisible(), true);
+        assert.equal(await page.locator("#orientation").isDisabled(), false);
+        assert.match(await page.locator("#statut-ar-ui").innerText(), /Expérimental.*caméra arrière.*flèche 3D/);
 
         await page.locator("#demarrer").click();
         await page.evaluate(() => window.__td5Fix());
@@ -43,6 +45,16 @@ export default async function verifierTransitions(browser, base) {
         assert.equal(s.cameraStarts, 0);
         assert.equal(s.orientationPermissionRequests, 0);
         assert.equal(requetesBabylon, 0);
+
+        await page.locator("#orientation").click();
+        await page.waitForFunction(() => document.querySelector("#statut-orientation").textContent.includes("En attente"));
+        s = await page.evaluate(() => window.__td5Stats());
+        assert.equal(s.orientationPermissionRequests, 1, "La permission capteur est demandée après le clic explicite.");
+        assert.equal(s.cameraStarts, 0, "Activer la boussole ne doit pas ouvrir la caméra.");
+        await page.locator("#orientation").click();
+        assert.match(await page.locator("#statut-orientation").innerText(), /Boussole inactive/);
+        assert.equal(await page.evaluate(() => window.__timerCount()), 1,
+            "L’arrêt de la boussole conserve uniquement l’actualisation de navigation.");
 
         await page.goBack({ waitUntil: "domcontentloaded" });
         await page.locator("#recherche-monument").waitFor();
@@ -70,7 +82,7 @@ export default async function verifierTransitions(browser, base) {
         assert.equal((await page.evaluate(() => window.__td5Stats())).gpsActive, 0);
         await page.goBack({ waitUntil: "domcontentloaded" });
         assert.deepEqual(erreurs, [], "Erreurs JavaScript non gérées: " + erreurs.join("; "));
-        return ["Suivi GPS simulé arrêté lors des navigations et après arrêt manuel; AR/boussole désactivés sans appel caméra, permission capteur ni chargement Babylon.js."];
+        return ["Suivi GPS arrêté et redémarré; boussole activée puis arrêtée sur commande, sans ouvrir la caméra ni charger Babylon.js."];
     } finally {
         await contexte.close();
     }

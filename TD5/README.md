@@ -1,8 +1,8 @@
 # AR Navigator — TD5
 
-Application web pédagogique de navigation piétonne pour le BUT3 Informatique, R506. Le parcours principal regroupe la recherche IGN, la carte, le GPS et le calcul piéton OSRM/FOSSGIS. Le trajet affiche sa géométrie, sa distance et sa durée. Les points et les étapes n’apparaissent qu’après la préparation d’un trajet et restent repliés sous la carte. Sur les écrans tactiles et les connexions économes, l’application choisit le plan 2D Leaflet pour réduire les ressources cartographiques. MapLibre et ses fonds restent disponibles sur ordinateur. La boussole et la vue AR sont **en préparation** et désactivées dans l’interface après les problèmes observés sur téléphone. Les fichiers sources sont conservés, mais cette version ne demande pas l’accès à la caméra ou aux capteurs.
+Application web pédagogique de navigation piétonne pour le BUT3 Informatique, R506. Le parcours principal regroupe la recherche IGN, la carte, le GPS et le calcul piéton OSRM/FOSSGIS. Le trajet affiche sa géométrie, sa distance et sa durée. Les points et les étapes n’apparaissent qu’après la préparation d’un trajet et restent repliés sous la carte. Sur les écrans tactiles et les connexions économes, l’application choisit le plan 2D Leaflet pour réduire les ressources cartographiques. Dans ce mode, les vues non disponibles sont masquées et expliquées dans « Options ». MapLibre et ses fonds restent disponibles sur ordinateur. La boussole et la vue caméra avec flèche 3D sont **expérimentales** et démarrent seulement après un clic. Le S25 a confirmé l’ouverture/fermeture de la caméra et la réception d’un événement d’orientation; le sens précis de la flèche pendant une rotation physique reste à confirmer.
 
-**Publication vérifiée le 15 décembre 2026.** La version simplifiée décrite ici est publiée sur GitHub Pages après le commit `634b1f946b88011131f66a8a91f003224c35dac1`. Le workflow Pages a réussi, puis le HTML, le CSS et les modules JavaScript ont été comparés octet par octet aux fichiers du commit. Le parcours mobile essentiel sur l’URL publique passe dans Chromium. Cela ne remplace pas un essai sur téléphone réel.
+**Accès public :** https://ayoub-regd.github.io/r506-multimedia/TD5/. Garder cette adresse en HTTPS pour que le navigateur puisse demander les permissions GPS, caméra et capteurs. L’état vérifié de la publication et les résultats des essais sont consignés dans `VALIDATION.md`.
 
 ## Lancement
 
@@ -21,9 +21,11 @@ L’aide compacte de l’en-tête est repliée au démarrage. La recherche, la c
 1. Recherchez un lieu et choisissez un résultat. Le menu indique si le point est le départ, l’étape ou la destination.
 2. Pour utiliser le téléphone comme départ, touchez « Ma position » et acceptez la permission GPS. « Options GPS » donne accès au recentrage et à la sélection explicite de la position comme départ. Vous pouvez aussi choisir manuellement un départ sur la carte ou par recherche.
 3. Touchez « Calculer l’itinéraire ». Le plan affiche le tracé piéton, la distance et la durée estimée. Ouvrez « Points du trajet » ou « Étapes détaillées » seulement si vous en avez besoin.
-4. Les commandes AR et boussole ne sont pas proposées dans cette interface et leur état « en préparation » est expliqué dans « Options ». La recherche vocale, les annonces, la simulation et les fonds non standard restent dans « Options ».
+4. Après le calcul du trajet, ouvrez « Options », puis « AR et boussole ». Touchez « Activer la boussole » pour démarrer les capteurs. Touchez « Ouvrir la caméra et la flèche 3D » et acceptez l’accès caméra pour afficher la vue. Fermez-la avec « Fermer » pour libérer la caméra. La flèche indique une direction relative et n’est pas fixée aux objets du monde réel. Si un capteur ou la caméra est refusé ou indisponible, le trajet sur la carte reste utilisable. La recherche vocale, les annonces, la simulation et les fonds non standard sont également dans « Options ».
 
-**État des fonctions :** recherche IGN, carte en plan, choix manuel, géolocalisation et calcul piéton avec distance/durée sont disponibles sous réserve des services et des permissions du navigateur. Le plan tactile utilise Leaflet. MapLibre est testée séparément sur grands écrans. La progression GPS détaillée, la reconnaissance vocale, les annonces, la simulation, les vues non standard et le prototype Tour Eiffel restent expérimentaux. La boussole et la vue AR sont en préparation. Aucun bouton d’activation n’est présenté, aucun capteur, caméra ou moteur 3D n’est lancé et aucun guidage AR n’est proposé.
+Pendant une simulation, le champ de recherche est verrouillé et un bandeau sous la carte permet de quitter immédiatement ce mode. La simulation ne démarre pas le GPS.
+
+**État des fonctions :** recherche IGN, carte en plan, choix manuel, géolocalisation et calcul piéton avec distance/durée sont disponibles sous réserve des services et des permissions du navigateur. Le plan tactile utilise Leaflet. MapLibre est testée séparément sur grands écrans. La boussole, la vue caméra/3D, la progression GPS détaillée, la reconnaissance vocale, les annonces, la simulation, les vues non standard et le prototype Tour Eiffel restent expérimentaux. L’AR n’est pas un ancrage géographique précis. Caméra, capteurs, micro et audio ne démarrent qu’après un clic explicite; leur disponibilité dépend du navigateur et des permissions.
 
 Ouvrir **Diagnostic** pour consulter les états du GPS, des capteurs et des services. L’historique conserve 100 événements au maximum et le panneau en affiche les 20 derniers. La copie inclut l’historique sans adresses, coordonnées, flux vidéo ni URL de requête. La case de journalisation coupe les traces de l’application et efface l’historique local en mémoire. Les messages du navigateur et des bibliothèques restent visibles dans leurs outils.
 
@@ -31,7 +33,7 @@ La reconnaissance vocale dépend du navigateur. Celui-ci peut traiter l’audio 
 
 ## Calculs et limites
 
-- Les fonctions de calcul du cap et les modules AR restent dans le dépôt et leurs tests unitaires sont conservés. Dans l’interface actuelle, la boussole et l’AR sont désactivées : aucun capteur, flux caméra ou moteur Babylon n’est lancé. La flèche de guidage n’est donc pas proposée dans cette version.
+- La boussole et la vue caméra avec flèche Babylon.js sont accessibles dans « Options » après un clic. La flèche représente la direction vers la cible du guidage; elle n’est ni géoréférencée ni attachée au décor. La compatibilité et le sens de rotation doivent être vérifiés sur le téléphone utilisé; le plan 2D reste le mode de repli.
 - Le navigateur fournit la position GPS, qui peut provenir de plusieurs sources selon l’appareil. Après 20 secondes, ou si la précision annoncée est supérieure à 60 m, le guidage attend une meilleure mesure. L’arrivée est indicative à 20 m de la destination avec une précision d’au plus 25 m. Pour un trajet actif, il doit également rester au plus 25 m sur le tracé et l’utilisateur doit être à proximité de celui-ci.
 - Le progrès le long de la route est une estimation locale. Une forte dérive GPS, un retour en arrière, une longue interruption, des rues parallèles ou une route comportant des boucles peuvent nécessiter un recalcul manuel. Les données cartographiques et la praticabilité réelle des passages doivent être vérifiées sur place.
 - Le guidage confirme une mesure cohérente avant d’accepter un retour important ou un saut GPS. Si le tracé OSRM s’arrête à plus de 15 m de la destination, l’application signale le dernier écart à vol d’oiseau et ne le présente pas comme un chemin piéton calculé.
@@ -50,7 +52,7 @@ La reconnaissance vocale dépend du navigateur. Celui-ci peut traiter l’audio 
 
 ## Monuments en 3D
 
-La page indépendante [Monuments en 3D](monuments.html) contient un prototype limité à la Tour Eiffel. Une carte situe le monument et un lien transmet cette destination à la navigation; aucun départ ni GPS n’est choisi automatiquement. Le modèle GLB stylisé de 1,59 Mo, sous licence CC0 1.0, peut tourner et zoomer. Il est illustratif, non géoréférencé et non exact; le catalogue ne recherche pas automatiquement les modèles d’autres monuments. Le modèle reste hors de la caméra de navigation. La [comparaison technique et l’étude de reconnaissance visuelle](docs/SOURCES.md) expliquent les autres pistes et leurs limites.
+La page indépendante [Monuments en 3D](monuments.html) contient un prototype limité à la Tour Eiffel. Sa recherche porte sur le catalogue local du modèle, elle ne consulte pas un catalogue mondial. Le repère utilise des coordonnées fixes du prototype, sans géocodage IGN. Un lien transmet cette destination à la navigation; aucun départ ni GPS n’est choisi automatiquement. Le modèle GLB stylisé de 1,59 Mo, sous licence CC0 1.0, peut tourner et zoomer. Il est illustratif, non géoréférencé et non exact. Le modèle reste hors de la caméra de navigation. La [comparaison technique et l’étude de reconnaissance visuelle](docs/SOURCES.md) expliquent les autres pistes et leurs limites.
 
 ## Vérification ciblée
 
@@ -71,7 +73,7 @@ Sous Windows, le lanceur utilise Chrome s’il est installé. Sinon, installez C
 
 La recette Playwright utilise des réponses IGN et OSRM fictives, des tuiles interceptées et une position simulée. Elle ne sollicite pas les services publics en charge répétée et ne prouve pas le fonctionnement des capteurs ou de la caméra d’un téléphone. Les commandes et preuves sont dans VALIDATION.md et docs/COMMANDES.md.
 
-Les anciens parcours avancés restent disponibles pour un travail ultérieur, mais ne font pas partie de cette recette minimale.
+La recette essentielle peut être complétée par `node TD5/tests/lancer.mjs --avance`, qui simule les mesures GPS répétées, un changement de destination pendant le routage, la sortie de simulation, l’activation AR après clic et la libération caméra, ainsi que le chargement du modèle local. `node TD5/tests/responsive-visuel.mjs` vérifie les formats 320×568, 390×844 et 844×390. Ces essais utilisent Chromium et ne remplacent pas les vérifications physiques de l’orientation.
 
 ## Publication GitHub Pages
 

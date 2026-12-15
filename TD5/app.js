@@ -238,13 +238,18 @@ async function initialiserCarte() {
         carte.setMode("plan");
         if (destination) carte.setView(destination, 16);
         if (carte.moteur.startsWith("Leaflet")) {
-            for (const option of $("vue-carte").options) option.disabled = option.value !== "plan";
+            $("choix-vue-carte").hidden = true;
+            $("note-vues-carte").hidden = false;
             texte("statut-carte", "");
         } else {
+            $("choix-vue-carte").hidden = false;
+            $("note-vues-carte").hidden = true;
             texte("statut-carte", "");
         }
     } catch (erreur) {
         etatCarte = "Indisponible";
+        $("choix-vue-carte").hidden = true;
+        $("note-vues-carte").hidden = true;
         texte("statut-carte", "Carte indisponible. Recherche et guidage restent accessibles.");
         journaliser("MAP", "error", "Carte indisponible.");
     }
@@ -773,10 +778,13 @@ function actualiser() {
     texte("calculer", trajet ? "Recalculer l’itinéraire" : "Calculer l’itinéraire");
     $("demo").disabled = transitionSimulation;
     texte("demo", simulation ? "Quitter la simulation" : "Simuler un trajet");
-    texte("orientation", "Boussole · en préparation");
-    $("orientation").disabled = true;
-    $("ouvrir-ar").disabled = true;
-    texte("statut-orientation", "Boussole désactivée dans cette version.");
+    $("bandeau-simulation").hidden = !simulation;
+    $("quitter-simulation").disabled = transitionSimulation;
+    texte("orientation", etatCapteur === "écoute" ? "Désactiver la boussole" : "Activer la boussole");
+    $("orientation").disabled = simulation || !isSecureContext || !window.DeviceOrientationEvent
+        || etatCapteur === "permission";
+    $("ouvrir-ar").disabled = simulation || !isSecureContext || !navigator.mediaDevices?.getUserMedia;
+    texte("statut-orientation", orientation);
     guidage();
     afficherDirection();
     if ($("diagnostic").open) afficherDiagnostic();
@@ -1021,9 +1029,17 @@ $("vue-carte").addEventListener("change", async () => {
     const disponible = await carte.setMode(mode);
     if (!disponible) {
         $("vue-carte").value = "plan";
-        for (const option of $("vue-carte").options) option.disabled = option.value !== "plan";
-        texte("statut-carte", "Seul le plan est disponible avec la carte de secours Leaflet.");
+        if (carte.moteur.startsWith("Leaflet")) {
+            $("choix-vue-carte").hidden = true;
+            $("note-vues-carte").hidden = false;
+            texte("statut-carte", "");
+        } else {
+            $("note-vues-carte").hidden = true;
+            texte("statut-carte", "Cette vue est indisponible. Le plan est conservé.");
+        }
     } else {
+        $("choix-vue-carte").hidden = false;
+        $("note-vues-carte").hidden = true;
         texte("statut-carte", mode === "satellite" || mode === "hybride"
             ? "Vue expérimentale IGN : le chargement complet des images n’est pas garanti; des tuiles manquantes ont été observées à Paris."
             : mode === "3d" ? "Vue inclinée 3D expérimentale. Le plan 2D reste disponible."
@@ -1056,6 +1072,16 @@ $("recentrer").onclick = () => { if (position) carte?.setView(position, 16); };
 $("depart-gps").onclick = choisirPositionGPSCommeDepart;
 $("calculer").onclick = calculer;
 $("demo").onclick = basculerDemo;
+$("quitter-simulation").onclick = basculerDemo;
+$("orientation").onclick = () => {
+    if (etatCapteur === "écoute") {
+        arreterOrientation();
+        actualiser();
+    } else {
+        void activerOrientation();
+    }
+};
+$("ouvrir-ar").onclick = () => ar.ouvrir(simulation);
 $("pause-demo").onclick = () => minuterieDemo === null ? jouerDemo() : pauseDemo();
 $("rejouer").onclick = rejouer;
 $("mode-cap-demo").onchange = () => {

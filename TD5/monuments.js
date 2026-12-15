@@ -68,11 +68,12 @@ async function initialiserCarteMonument() {
             window.testMonumentMapState = () => carteMonument?.state();
         }
         const estLeaflet = carteMonument.moteur.startsWith("Leaflet");
-        for (const option of $("vue-monument").options) option.disabled = estLeaflet && option.value !== "plan";
+        $("choix-vue-monument").hidden = estLeaflet;
         $("statut-carte-monument").textContent = estLeaflet
-            ? "Carte 2D Leaflet disponible; les vues IGN et 3D sont indisponibles."
+            ? "Carte 2D · plan Leaflet uniquement."
             : "Tour Eiffel localisée. Satellite, hybride et plan incliné sont expérimentaux; des tuiles IGN peuvent manquer.";
     } catch {
+        $("choix-vue-monument").hidden = true;
         $("statut-carte-monument").textContent = "Carte indisponible. Le prototype 3D reste utilisable.";
         console.error("[MAP] Carte du monument indisponible.");
     }
@@ -209,10 +210,10 @@ function afficherResultats(texte) {
         libererModele();
         boutons(false);
         etatScene("Aucun modèle correspondant dans le catalogue pilote.");
-        message("Aucun monument trouvé. Le catalogue ne contient actuellement que la Tour Eiffel.");
+        message("Aucun modèle correspondant dans le catalogue local (Tour Eiffel uniquement).");
         return;
     }
-    message(`${resultats.length} résultat dans le catalogue pilote. Sélectionnez un monument.`);
+    message(`${resultats.length} modèle dans le catalogue local. Sélectionnez un résultat.`);
 }
 
 $("recherche-monument").addEventListener("submit", event => {
@@ -225,7 +226,12 @@ $("vue-monument").addEventListener("change", async () => {
     const disponible = await carteMonument.setMode(mode);
     if (!disponible) {
         $("vue-monument").value = "plan";
-        $("statut-carte-monument").textContent = "Seul le plan est disponible avec la carte de secours Leaflet.";
+        if (carteMonument.moteur.startsWith("Leaflet")) {
+            $("choix-vue-monument").hidden = true;
+            $("statut-carte-monument").textContent = "Carte 2D · plan Leaflet uniquement.";
+        } else {
+            $("statut-carte-monument").textContent = "Cette vue est indisponible. Le plan est conservé.";
+        }
         return;
     }
     $("statut-carte-monument").textContent = mode === "satellite" || mode === "hybride"

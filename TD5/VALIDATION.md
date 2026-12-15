@@ -278,3 +278,40 @@ Le tableau du 13 décembre reste conservé comme photographie historique. Cette 
 | T23 — Archive et contrôle de confidentialité | REUSSI | Archive 16 FINAL11 dans le Drive privé. Elle contient 119 fichiers source, 119 empreintes vérifiées après extraction et 120 entrées ZIP. Aucune entrée interdite ni aucun écart de hash n’a été détecté. Le scan en lecture seule a examiné 53 fichiers texte. Aucun motif de secret, chemin utilisateur ou adresse courriel n’a été détecté. Taille de l’archive : 19 631 565 octets. SHA-256 : `d0b838df38fd3a7f2cb487adff1368a7de1fce5cff0ad4945190eb0c6e3ef1d5`. Le même reçu figure dans l’index Drive, hors ZIP. |
 
 Les résultats T18, T19 et T20 sont ainsi explicitement distingués : l’AR active et les tests avancés sont hors périmètre, la sécurité de son état désactivé est vérifiée, et le responsive est validé en émulation seulement. Aucun de ces statuts ne vaut preuve de compatibilité physique Android/iOS.
+
+## Complément ergonomie mobile — 15 décembre 2026
+
+Ce complément est postérieur au tableau ci-dessus et décrit les derniers changements locaux. Sur Leaflet, le menu des vues non disponibles est désormais masqué et expliqué dans « Options ». La simulation affiche un bandeau sous la carte avec une action directe de sortie. Le champ de recherche reprend son état normal en quittant ce mode. La page monument précise que sa recherche porte sur un catalogue local contenant uniquement un modèle stylisé de la Tour Eiffel et que son repère emploie des coordonnées fixes, sans géocodage IGN.
+
+| Vérification | Résultat observé | Limite |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | Code `0`, 19/19 tests unitaires et scénarios Chromium essentiels réussis. | Réponses IGN/OSRM, GPS et certaines tuiles simulés. |
+| `node .\TD5\tests\lancer.mjs --avance` | Code `0`; clics Playwright vérifient recherche/routage, GPS répété, changement de destination, sortie de simulation, états AR/boussole désactivés sans appel caméra, permission d’orientation ou chargement Babylon, et modèle 3D local. | Pas de caméra, orientation ou GPS physique. |
+| `node .\TD5\tests\responsive-visuel.mjs` | Code `0` à 320×568, 390×844 et 844×390; aucune largeur horizontale excédentaire, actions visibles, zones tactiles vérifiées d’au moins 44 px. | Chromium émulé et tuiles SVG vides. Les captures finales portent le suffixe `20261215123314`. |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | Code `0`; tracé multi-points vérifié dans les quatre vues MapLibre, au zoom et pendant une simulation. | Recette navigateur; ne vaut pas validation de disponibilité des fonds IGN sur téléphone. |
+
+Les erreurs intermédiaires étaient dans les tests ou leur disposition. Un sélecteur Playwright correspondait à deux paragraphes, un autre test lisait l’état Leaflet avant son initialisation, le test essentiel attendait les anciens choix désactivés, et le premier essai responsive a révélé que le message sous la carte repoussait les actions hors écran en paysage. Ces causes sont documentées avec leurs sorties dans `docs/COMMANDES.md`; les assertions ont été corrigées et les commandes correspondantes ont ensuite réussi.
+
+**État restant à cette étape.** Les vues satellite/hybride/inclinée gardent leur statut expérimental sous MapLibre et le catalogue mondial de monuments n’est pas livré. À cette étape de revalidation, les contrôles AR/boussole étaient encore désactivés et aucun smartphone réel n’avait été testé. Les essais physiques ultérieurs et leur portée sont décrits dans la section « Vérification finale sur Galaxy S25 » ci-dessous. Les logs bruts restent ignorés par Git.
+
+**Publication.** Aucun commit ni push n’a été réalisé pour ce complément. Le contenu GitHub Pages n’inclut pas les changements locaux présentés ici. HEAD et `origin/main` restent sur `a7fdd4586677773603a7c715daf6b9c4dfac35ad`, commit de documentation dont le parent applicatif est `634b1f946b88011131f66a8a91f003224c35dac1`. Aucune nouvelle archive Drive n’a été construite.
+
+## Vérification finale sur Galaxy S25 — 15 décembre 2026
+
+### Résultats effectivement observés
+
+| Contrôle | Résultat | Portée |
+|---|---|---|
+| Site public dans Chrome Android | Carte, recherche, bouton GPS et trajet existant visibles. Le GPS a été arrêté puis redémarré. L’interface a affiché des précisions de 3 à 19 m. | Essai physique réel. Le trajet de 3,4 km et 46 min préexistait à la recherche. Aucun nouveau calcul OSRM n’est revendiqué. |
+| Recherche | « Place massena » a proposé plusieurs résultats, dont Nice et Antibes. Le choix de Nice a laissé la géométrie visible. | Essai physique réel sur la version publique. |
+| Caméra et Babylon.js | Dans la copie locale, le clic a demandé la caméra arrière. Après autorisation, « Caméra active · Flèche 3D active » s’est affiché. À la fermeture, l’indicateur Android de caméra a disparu. | Essai physique réel. Le sens de la flèche pendant une rotation complète n’est pas validé. |
+| Orientation | Après activation, un événement capteur a été reçu et l’état est devenu actif. Le bouton a ensuite arrêté l’écoute. | Essai physique limité. Aucune mesure angulaire en rotation contrôlée n’est revendiquée. |
+| Autorisation GPS locale | L’utilisateur a confirmé l’autorisation. Aucun fix de la copie locale n’a été observé. La tentative de relancer le serveur temporaire a été bloquée par la politique d’exécution avant lancement. | Essai incomplet. Le GPS physique du site public a été testé séparément. |
+
+La page publique reste sur le commit applicatif `634b1f946b88011131f66a8a91f003224c35dac1`, qui désactive AR et boussole dans son interface. Les contrôles opérationnels testés sur la copie locale ne sont donc pas encore publiés. Aucun commit ni push n’a été effectué.
+
+### Recette automatisée actuelle
+
+Commande `npm.cmd --prefix TD5/tests run test:essentiel`. Entrées de test simulées dans Node et Chromium 159.0.8154.59. stdout confirme 19 tests réussis, 0 échec, recherche et routage simulés, géolocalisation navigateur, arrêt/redémarrage et boussole activée puis arrêtée. stderr vide. Code de sortie `0`. Reçus bruts exclus de Git sous `logs\raw\s25-final-essential-20261215.stdout.txt`, `logs\raw\s25-final-essential-20261215.stderr.txt` et `logs\raw\s25-final-essential-20261215.exit.txt`.
+
+Restent à vérifier physiquement la variation de l’angle en tournant le S25, la direction relative avec une cible définie dans la copie locale, le déclenchement d’un nouveau calcul OSRM, ainsi que l’entrée microphone et les annonces audio réelles.
