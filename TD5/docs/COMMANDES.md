@@ -500,4 +500,37 @@ L’ajout de la vérification du bandeau en 320 px a d’abord échoué à cause
 | Tentative `Start-Process` du serveur local | La politique a bloqué la création du processus avant lancement. Le fix GPS localhost n’a pas pu être vérifié. | Aucun code de processus, celui-ci n’a pas été créé. La protection n’a pas été contournée. |
 | `node .\TD5\tests\lancer.mjs --avance` après les changements d’interface | La sortie observée confirme les parcours avancés GPS, destinations, simulation et ressources. | Code `0`, stderr vide. Cette recette précède la recette essentielle finale. |
 
+## Publication finale TD5 — commit f0c1c62 — 15 décembre 2026
+
+| Commande ou action | stdout / résultat | stderr et code |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | `tests 19`, `pass 19`, `fail 0`; Chromium `159.0.8154.59` : interface mobile Leaflet, recherche IGN simulée avec protection HTML, routage OSRM simulé à une requête, GPS arrêt/redémarré, départ GPS, simulation, boussole activée puis arrêtée. | stderr vide, code `0`. Sorties exactes : `../logs/raw/release-candidate-essential-20261215.stdout.txt`, `.stderr.txt`, `.exit.txt`. |
+| `git diff --check` avant commit | Aucune erreur de whitespace. | Code `0`. |
+| `git diff --cached --name-only` et scans du diff indexé | 14 fichiers, tous sous `TD5/`; `OUTSIDE_TD5=0`, `PERSONAL_PATH_ADDITIONS=0`, `HIGH_CONFIDENCE_SECRET_MATCHES=0`, `RAW_LOGS_STAGED=0`. | Code `0`. `.codex-attachments/` et les captures responsive non indexées sont restés hors commit. |
+| `git -c user.name='Ayoub Reggad' -c user.email='114032462+Ayoub-regd@users.noreply.github.com' commit -m "TD5 : réactiver la boussole et la vue AR"` | Commit créé : `f0c1c62c5bcbaef724c527c0de8fad67514a018e`; 14 fichiers modifiés. | Code `0`. |
+| `git push origin main` | `a7fdd45..f0c1c62 main -> main`. | stderr vide, code `0`. Reçu brut : `../logs/raw/push-f0c1c62-20261215.*`. |
+| Vérification des ressources publiques | GET HTTPS avec `?verify=f0c1c62`, octets lus via `HttpClient`, SHA-256 calculé en mémoire et comparé aux fichiers locaux. Toutes les lignes de la table ci-dessous ont HTTP 200 et `SHA256_MATCH=True`; `ASSETS=12 MISMATCHES=0`. | Code `0`. Reçus exacts : `../logs/raw/pages-assets-f0c1c62-20261215.stdout.txt`, `.stderr.txt`, `.exit.txt`. |
+| `node .\TD5\tests\lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' --essentiel` | Chromium `159.0.8154.59`; carte Leaflet mobile, recherche avec sélection, réponse de route simulée, distance/durée, géolocalisation simulée avec arrêt/redémarrage et simulation vérifiés. | stderr vide, code `0`. Reçus : `../logs/raw/publication-f0c1c62-mobile-20261215.*`. |
+
+### Empreintes des octets servis par GitHub Pages
+
+| Fichier | Octets local/public | SHA-256 |
+|---|---:|---|
+| `index.html` | 9 163 | `1e3dc762d9d4b90113b21ce24d61013f6c6e51c55993ed27e78287ffbb1fec61` |
+| `navigator.css` | 9 044 | `872821d5c7894cffb0618d8e09590b6d42c299148490af9ff87fe8b768756f13` |
+| `app.js` | 54 375 | `081da2aab1ce413718b6a27bbe2e2a5dbb652914735356b9464ec36ed33f302c` |
+| `ar.js` | 13 668 | `a78dc0ae771a5d7aaae8b630eb73874301c0787f9d2abae7e5b8e7779408e11e` |
+| `navigation.mjs` | 11 402 | `e1cc397b892bb74ba53776ce023d06a462cd2748cd8b7f1bd6fa06e9c17da021` |
+| `carte.mjs` | 18 044 | `1bb3ad60e352536f269340b00f7938f4ecca71c2fb8f7fb4b51735741c43f769` |
+| `demo-route.mjs` | 6 852 | `5d2e64115f454411093b20ee2d2a0fd9e4f93b010f51ba123c09982afa49012c` |
+| `annonces.mjs` | 2 188 | `e8d88b8d314252deaaead435b183bd4dec8eaff302e3ca5b5cb05789e8f1898f` |
+| `monuments.html` | 3 926 | `636c480f6163ab5557346d1456740fdc78259944873f71fbdbe4ba0a8fb70b42` |
+| `monuments.js` | 10 782 | `b8ab9a919e58f0e7634b3fb3b8b1259d31bf67b6c7e95c6c220ec1f9d5daaea9` |
+| `assets/eiffel-tower-light.glb` | 1 593 236 | `cee63bda7eec9a00e98fe00897c250491416522f8358e6919dfcd5f9fc8591f3` |
+| `assets/eiffel-tower-LICENSE.txt` | 746 | `7eadc5fb0cb42587b98d59cfa3f43c91fe90faa25ca58640b08681a8c2f4e52d` |
+
+The API URLs, GPS fixes, routes and tiles in the automated public recipe are intercepted or simulated. The static files above were fetched from the live public site. The S25 camera and orientation observations are documented separately and were made on the corresponding local code before publication; final compass calibration remains an on-device check.
+
 Deux appels d’essai antérieurs n’ont pas lancé Playwright car le chemin du répertoire de travail comportait une faute dans `multimédia`. Le premier a échoué avant création du processus avec l’erreur système 267. Le second a renvoyé npm `ENOENT` pour `TD5/tests/package.json`, code `-4058`. Aucun scénario n’a tourné. La commande a ensuite été exécutée depuis la racine correcte et a réussi.
+
+**Correction de journalisation des empreintes.** Une première enveloppe PowerShell a trouvé `ASSETS=12 MISMATCHES=0`, mais a renvoyé `1` car la redirection de la fonction supprimait sa valeur de retour utilisée pour fixer le code. Les douze comparaisons elles-mêmes étaient toutes positives. L’enveloppe a été corrigée : elle décide à partir de la dernière ligne `ASSETS=12 MISMATCHES=0` et d’un stderr vide. La relance enregistre code `0` dans `../logs/raw/pages-assets-f0c1c62-20261215.exit.txt`; aucune différence d’empreinte n’a été masquée.
