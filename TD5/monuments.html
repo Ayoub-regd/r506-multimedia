@@ -10,24 +10,24 @@
 <body>
 <main>
     <header>
-        <div><h1>Monuments en 3D</h1><p>Expérimental · prototype pédagogique limité à la Tour Eiffel</p></div>
+        <div><h1>Monuments en 3D</h1><p>Prototype pédagogique · quatre modèles stylisés au catalogue</p></div>
         <a href="./index.html">Retour à la navigation</a>
     </header>
     <section class="recherche" aria-labelledby="titre-recherche">
         <h2 id="titre-recherche">Rechercher un modèle 3D</h2>
         <form id="recherche-monument" role="search">
-            <label for="requete">Nom du modèle 3D</label>
+        <label for="requete">Rechercher un modèle</label>
             <div class="actions">
-                <input id="requete" type="search" minlength="2" maxlength="100" placeholder="Ex. Tour Eiffel" required>
+                <input id="requete" type="search" minlength="2" maxlength="100" placeholder="Tour Eiffel, Colisée, Pise…" required>
                 <button>Rechercher</button>
             </div>
         </form>
-        <p id="statut" role="status" aria-live="polite">Catalogue local expérimental · Tour Eiffel uniquement. La recherche ne consulte pas un catalogue mondial.</p>
+        <p id="statut" role="status" aria-live="polite">Catalogue local expérimental · Tour Eiffel, Colisée, Pyramide de Gizeh et Tour de Pise. La recherche ne consulte pas un catalogue mondial.</p>
         <ul id="resultats" aria-label="Monuments trouvés" hidden></ul>
     </section>
     <section class="carte-monument" aria-labelledby="titre-carte-monument">
         <h2 id="titre-carte-monument">Localisation du monument</h2>
-        <p>Repère fixe du prototype aux coordonnées de la Tour Eiffel. Le modèle 3D reste illustratif et n’est pas géoréférencé.</p>
+        <p id="description-carte-monument">Repère indicatif de la Tour Eiffel à Paris. Le modèle 3D reste stylisé et n’est pas géoréférencé.</p>
         <div id="choix-vue-monument">
             <label for="vue-monument">Fond de carte</label>
             <select id="vue-monument">
@@ -43,8 +43,8 @@
     </section>
     <section class="modele" aria-labelledby="titre-modele">
         <h2 id="titre-modele">Aperçu interactif</h2>
-        <p><strong>État : Expérimental.</strong> Le prototype vérifié ne contient qu’un modèle stylisé de la Tour Eiffel.</p>
-        <p class="limite">Modèle stylisé sous licence CC0, présenté à titre illustratif. Il n’est pas placé à ses coordonnées réelles et n’est pas une reproduction géographique exacte.</p>
+        <p><strong>État : Expérimental.</strong> Choisissez l’un des quatre modèles du catalogue local.</p>
+        <p id="limite-modele" class="limite">Modèles stylisés sous licence CC0 1.0, présentés à titre illustratif. Ils ne sont pas géoréférencés.</p>
         <div class="scene">
             <canvas id="monument-3d" aria-label="Modèle 3D interactif de la Tour Eiffel" tabindex="0"></canvas>
             <p id="etat-scene" role="status">Choisissez la Tour Eiffel dans les résultats pour charger le modèle.</p>
@@ -56,7 +56,7 @@
             <button id="zoom-plus" type="button" disabled>Zoomer</button>
         </div>
         <p class="aide">Souris ou doigt : glisser pour tourner, molette ou pincement pour zoomer. Les boutons permettent aussi de manipuler le modèle au clavier.</p>
-        <p class="provenance">Modèle : Grab3D, <a href="https://grab3d.com/models/buildings/eiffel-tower/">fiche Tour Eiffel</a>. Licence : CC0 1.0, texte inclus dans <code>assets/eiffel-tower-LICENSE.txt</code>. GLB léger : 1,59 Mo.</p>
+        <p class="provenance">Modèle : <a id="source-modele" href="https://grab3d.com/models/buildings/eiffel-tower/">Fiche Grab3D · Tour Eiffel</a>. Licence : CC0 1.0; textes des licences et sources inclus dans le dossier <code>assets/</code>.</p>
     </section>
 </main>
 </body>

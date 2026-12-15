@@ -97,14 +97,16 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await page.locator(".leaflet-container").waitFor({ timeout: 8000 });
         const carte = page.locator("#carte");
         const guide = page.locator("#guide-utilisation");
-        assert(await guide.evaluate(element => element.open), "Le guide doit être visible au premier chargement.");
-        const texteGuide = await guide.innerText();
-        assert(["Démarrer le GPS", "Recentrer", "Recalculer", "boussole", "simulation", "Diagnostic"]
-            .every(texte => texteGuide.includes(texte)), "Le guide doit expliquer les boutons principaux.");
+        assert(!(await guide.evaluate(element => element.open)), "Le guide reste replié pour préserver l’espace initial.");
+        assert((await guide.locator("summary").innerText()).includes("Guide pas à pas"),
+            "Le bouton du guide doit annoncer clairement son contenu.");
+        await guide.locator("summary").click();
+        const texteGuide = await guide.locator("#guide-contenu").innerText();
+        assert(["Le point bleu montre votre position, pas un trajet", "choisissez le bon résultat", "Options GPS",
+            "Utiliser ma position comme départ", "Départ manuel", "Calculer l’itinéraire", "GPS refusé ?", "Réduire"]
+            .every(texte => texteGuide.includes(texte)), "Le guide doit montrer les étapes réelles et expliquer le refus GPS.");
         await guide.locator("summary").click();
         assert(!(await guide.evaluate(element => element.open)), "Le guide peut être replié.");
-        await guide.locator("summary").click();
-        assert(await guide.evaluate(element => element.open), "Le guide peut être rouvert.");
         for (const largeur of [320, 360, 390, 430, 730, 731, 768, 1280]) {
             await page.setViewportSize({ width: largeur, height: 844 });
             const dimensions = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
@@ -315,7 +317,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             return window.testDemoProgressTo(fin);
         });
         assert(progressionFin > 0, "Le banc amène la simulation à la fin de sa géométrie locale.");
-        await lire("indication", "Arrivée probable");
+        await lire("indication", "Fin du trajet calculé. Destination à");
         await cliquer("demo");
         await lire("mode", "Mode réel");
         assert(await page.locator("#resume-trajet").isVisible()
@@ -386,9 +388,11 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await reelle.evaluate(() => window.testGPSException(false));
         await reelle.locator("#demarrer").click();
         await verifierTexte("statut-gps", "refusée");
+        await verifierTexte("statut-gps", "réglages de ce site");
+        await verifierTexte("statut-gps", "localisation du téléphone");
         await reelle.locator("#demarrer").click();
         await reelle.evaluate(() => window.testGPS(120));
-        await verifierTexte("statut-gps", "Mesure imprécise");
+        await verifierTexte("statut-gps", "Précision insuffisante");
         const statutAvantFixAncien = await reelle.locator("#statut-gps").textContent();
         await reelle.evaluate(() => window.testGPS(9, 60000));
         assert(await reelle.locator("#statut-gps").textContent() === statutAvantFixAncien,
@@ -397,7 +401,10 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             const maintenant = Date.now.bind(Date);
             Date.now = () => maintenant() + 60000;
         });
-        await verifierTexte("statut-gps", "Mesure ancienne");
+        await verifierTexte("statut-gps", "Position trop ancienne");
+        await reelle.locator("#options-avancees > summary").click();
+        await reelle.locator("#orientation").click();
+        await verifierTexte("statut-orientation", "refusée");
         await reelle.locator("#ouvrir-ar").click();
         await verifierTexte("statut-orientation", "refusée");
         await verifierTexte("etat-ar", "Accès à la caméra refusé");
@@ -501,7 +508,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
             } catch {
                 const etat = await rechercheVocale.evaluate(() => ({
                     statut: document.querySelector("#statut-recherche").textContent,
-                    bouton: document.querySelector("#voix").textContent,
+                    bouton: document.querySelector("#voix").getAttribute("aria-label"),
                     appuye: document.querySelector("#voix").getAttribute("aria-pressed"),
                     diagnostic: document.querySelector("#etat-diagnostic").innerText,
                 }));
@@ -563,7 +570,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         const nouvelleSession = await rechercheVocale.evaluate(() => window.testVoiceSessions.length - 1);
         await rechercheVocale.evaluate(index => window.testVoiceSessions[index].onend(), sessionEnErreur);
         const etatNouvelleSession = await rechercheVocale.evaluate(() => ({
-            label: document.querySelector("#voix").textContent,
+            label: document.querySelector("#voix").getAttribute("aria-label"),
             appuye: document.querySelector("#voix").getAttribute("aria-pressed"),
             statut: document.querySelector("#statut-recherche").textContent,
         }));
@@ -576,7 +583,7 @@ export default async function verifier(browser, base = "http://127.0.0.1:8765/")
         await rechercheVocale.locator("#voix").click();
         await attendreEtatVocal("Écoute active");
         await rechercheVocale.locator("#voix").click();
-        await rechercheVocale.waitForFunction(() => document.querySelector("#voix").textContent === "Recherche vocale");
+        await rechercheVocale.waitForFunction(() => document.querySelector("#voix").getAttribute("aria-label") === "Recherche vocale");
         await rechercheVocale.locator("#voix").click();
         await attendreEtatVocal("Écoute active");
         await rechercheVocale.locator("#demo").click();

@@ -1,6 +1,7 @@
 const VERSION_MAPLIBRE = "6.22.0";
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const IGN_WMTS = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_0_19&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+const IGN_RELIEF = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ELEVATION.SLOPES&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_6_14&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
 const vide = () => ({ type: "FeatureCollection", features: [] });
 
 function chargerCSS(id, url) {
@@ -107,9 +108,14 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
         map.addSource("ar-orthophoto", { type: "raster", tiles: [IGN_WMTS], tileSize: 256,
             minzoom: 0, maxzoom: 19, bounds: [-5.2, 41.3, 9.6, 51.1],
             attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
+        map.addSource("ar-relief", { type: "raster", tiles: [IGN_RELIEF], tileSize: 256,
+            minzoom: 6, maxzoom: 14, bounds: [-5.2, 41.3, 9.6, 51.1],
+            attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
         const premiereEtiquette = map.getStyle().layers.find(layer => layer.type === "symbol")?.id;
         map.addLayer({ id: "ar-orthophoto-layer", type: "raster", source: "ar-orthophoto",
             layout: { visibility: "none" }, paint: { "raster-opacity": 1 } }, premiereEtiquette);
+        map.addLayer({ id: "ar-relief-layer", type: "raster", source: "ar-relief",
+            layout: { visibility: "none" }, paint: { "raster-opacity": 0.38 } }, premiereEtiquette);
         map.addSource("ar-overlays", { type: "geojson", data: vide() });
         const route = ["==", ["get", "type"], "route"];
         map.addLayer({ id: "ar-route-shadow", type: "line", source: "ar-overlays", filter: route,
@@ -175,14 +181,17 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
                 map.getSource("ar-overlays").setData(donneesGeoJSON(currentRoute, points, currentPosition));
             },
             setView(point, zoom) { map.easeTo({ center: [point.lng, point.lat], zoom, duration: 250 }); },
+            resize() { map.resize(); },
             setMode(mode) {
                 currentMode = mode;
                 const satellite = mode === "satellite" || mode === "hybride";
+                const relief = mode === "relief";
                 map.setLayoutProperty("ar-orthophoto-layer", "visibility", satellite ? "visible" : "none");
+                map.setLayoutProperty("ar-relief-layer", "visibility", relief ? "visible" : "none");
                 for (const id of couchesBase) {
                     if (!map.getLayer(id)) continue;
                     const type = map.getLayer(id).type;
-                    const visible = id === "building-3d" ? mode === "3d" : mode === "plan" || mode === "3d"
+                    const visible = id === "building-3d" ? mode === "3d" : mode === "plan" || mode === "3d" || relief
                         || (mode === "hybride" && type === "symbol");
                     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
                 }
@@ -201,6 +210,7 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
                 return { moteur: "MapLibre", zoom: map.getZoom(), vue: currentMode,
                     centre: { lat: map.getCenter().lat, lng: map.getCenter().lng },
                     orthophoto: map.getLayoutProperty("ar-orthophoto-layer", "visibility"),
+                    relief: map.getLayoutProperty("ar-relief-layer", "visibility"),
                     routeVisible: map.getLayoutProperty("ar-route", "visibility") !== "none",
                     route: Boolean(currentRoute), routeDansCadre,
                     points: points.length, routePoints: currentRoute?.points?.length ?? 0,
@@ -220,14 +230,23 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
     if (!window.L || !document.querySelector("#leaflet-css")?.sheet) throw new Error("Leaflet indisponible.");
     const L = window.L;
     const map = L.map(element).setView(centre, 13);
-    const fond = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const fondPlan = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
+    const fondSatellite = L.tileLayer(IGN_WMTS, { maxZoom: 19, maxNativeZoom: 19,
+        bounds: L.latLngBounds([41.3, -5.2], [51.1, 9.6]),
+        attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
+    const relief = L.tileLayer(IGN_RELIEF, { minZoom: 6, maxZoom: 19, maxNativeZoom: 14, opacity: 0.38,
+        bounds: L.latLngBounds([41.3, -5.2], [51.1, 9.6]),
+        attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
+    let fondActif = fondPlan;
     let couches = L.layerGroup().addTo(map);
     let currentRoute = null;
     let points = [];
     let currentPosition = null;
-    fond.on("tileerror", () => journaliser("MAP", "warn", "Fond Leaflet indisponible; la navigation reste accessible.", 10000));
+    for (const [layer, nom] of [[fondPlan, "OSM"], [fondSatellite, "Satellite IGN"], [relief, "Relief IGN"]]) {
+        layer.on("tileerror", () => journaliser("MAP", "warn", `Une tuile du fond ${nom} est indisponible.`, 10000));
+    }
     map.on("click", event => onSelection({ lat: event.latlng.lat, lng: event.latlng.lng }));
     const actualiser = fitted => {
         couches.clearLayers();
@@ -260,7 +279,23 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
         setPoints(value, focus = null) { points = value; actualiser(false); if (focus) map.setView(focus, Math.max(15, map.getZoom())); },
         setPosition(value) { currentPosition = value; actualiser(false); },
         setView(point, zoom) { map.setView(point, zoom); },
-        setMode(mode) { return Promise.resolve(mode === "plan"); },
+        resize() { map.invalidateSize({ pan: false }); },
+        setMode(mode) {
+            if (!["plan", "satellite", "relief"].includes(mode)) return Promise.resolve(false);
+            const nouveauFond = mode === "satellite" ? fondSatellite : fondPlan;
+            if (fondActif !== nouveauFond) {
+                if (map.hasLayer(fondActif)) map.removeLayer(fondActif);
+                fondActif = nouveauFond;
+                if (!map.hasLayer(fondActif)) map.addLayer(fondActif);
+            }
+            if (mode === "relief") {
+                if (!map.hasLayer(relief)) map.addLayer(relief);
+            } else if (map.hasLayer(relief)) {
+                map.removeLayer(relief);
+            }
+            map.invalidateSize();
+            return Promise.resolve(true);
+        },
         async state() {
             const taille = map.getSize();
             const routeDansCadre = Boolean(currentRoute?.points?.length) && currentRoute.points.every(point => {

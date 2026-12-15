@@ -62,7 +62,7 @@ export default async function verifierMonument(browser, base) {
         const dureesRechargement=[];
         const memoireCycles=[];
         for(let index=0;index<50;index++) {
-            await page.locator("#requete").fill("Colisée");
+            await page.locator("#requete").fill("Château de Versailles");
             await page.locator("#recherche-monument button").click();
             await page.waitForFunction(()=>document.querySelector("#etat-scene").textContent.includes("Aucun modèle correspondant"),null,{timeout:5000});
             await cdp.send("HeapProfiler.collectGarbage");

@@ -14,8 +14,22 @@
     <header>
         <h1>AR Navigator</h1>
         <details id="guide-utilisation" class="guide">
-            <summary aria-label="Afficher l’aide">Aide</summary>
-            <p>Recherchez une destination, touchez « Ma position », puis « Calculer l’itinéraire ». Pour un départ manuel, choisissez « Départ » dans la liste ou touchez la carte.</p>
+            <summary>Guide pas à pas</summary>
+            <div id="guide-contenu" class="guide-contenu" role="region" aria-label="Utiliser la navigation">
+                <p class="guide-introduction"><strong>Le point bleu montre votre position, pas un trajet.</strong> Choisissez aussi un départ et une destination.</p>
+                <ol>
+                    <li><strong>Destination.</strong> Gardez « Destination » sélectionné. Saisissez un lieu, touchez « Rechercher », puis choisissez le bon résultat.</li>
+                    <li><strong>Départ GPS.</strong> Touchez « Ma position » et autorisez la localisation. Quand le point bleu apparaît, ouvrez « Options GPS » puis touchez « Utiliser ma position comme départ ».</li>
+                    <li><strong>Départ manuel.</strong> Choisissez « Départ » en haut, puis recherchez une adresse ou touchez la carte.</li>
+                    <li><strong>Calcul.</strong> Touchez « Calculer l’itinéraire ». Le chemin, la distance et la durée apparaissent. « Étapes détaillées » ouvre les consignes.</li>
+                </ol>
+                <p><strong>Mieux voir la carte.</strong> Touchez « Agrandir » sur le plan. « Réduire » revient à la recherche.</p>
+                <p id="guide-gps" class="guide-gps"><strong>GPS refusé ?</strong> Dans les autorisations de ce site, autorisez la position. Vérifiez aussi que la localisation du téléphone est activée, puis touchez à nouveau « Ma position ».</p>
+                <details class="guide-complement">
+                    <summary>Microphone et autres options</summary>
+                    <p>Le microphone remplit le champ; vérifiez le texte puis choisissez un résultat. La simulation sert à essayer l’application. La boussole et la caméra sont facultatives. « Diagnostic » aide à comprendre une erreur et à copier les logs.</p>
+                </details>
+            </div>
         </details>
         <strong id="mode" class="mode">Mode réel</strong>
     </header>
@@ -30,12 +44,35 @@
             <form id="recherche" role="search">
                 <label class="visually-hidden" for="adresse">Rechercher une adresse ou un lieu en France</label>
                 <input type="search" id="adresse" minlength="3" maxlength="160" required placeholder="Lieu…">
+                <button id="voix" class="voice-button" type="button" aria-label="Recherche vocale" title="Recherche vocale" aria-pressed="false" aria-describedby="statut-recherche">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 16v4m-4 0h8" /></svg>
+                </button>
                 <button id="chercher">Rechercher</button>
             </form>
             <p id="statut-recherche" class="status" role="status"></p>
             <ul id="resultats" aria-label="Résultats de recherche" hidden></ul>
         </div>
-        <div id="carte" role="region" aria-label="Carte interactive"></div>
+        <div class="map-wrap">
+            <div class="carte-toolbar" aria-label="Fond de carte">
+                <div id="choix-vue-carte">
+                    <label for="vue-carte">Carte</label>
+                    <select id="vue-carte" aria-describedby="note-vues-carte">
+                        <option value="plan">Plan</option>
+                        <option value="satellite">Satellite · IGN</option>
+                        <option value="hybride">Hybride IGN · expérimental</option>
+                        <option value="relief">Relief · IGN</option>
+                        <option value="3d">Vue inclinée · expérimentale</option>
+                    </select>
+                </div>
+                <p id="note-vues-carte" class="status" hidden>Satellite et relief IGN · France métropolitaine.</p>
+            </div>
+            <div id="carte" role="region" aria-label="Carte interactive"></div>
+            <button id="agrandir-carte" class="map-size-button" type="button" aria-label="Agrandir la carte"
+                aria-controls="carte" aria-expanded="false" title="Agrandir la carte" disabled>
+                <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M9 3H3v6m0-6 6 6m6 12h6v-6m0 6-6-6" /></svg>
+                <span id="libelle-taille-carte">Agrandir</span>
+            </button>
+        </div>
         <p id="statut-carte" class="status" role="status">Chargement du plan…</p>
         <p id="connexion" role="status" hidden>Hors connexion.</p>
         <div id="bandeau-simulation" class="bandeau-simulation" role="status" hidden>
@@ -75,25 +112,6 @@
         <summary>Options</summary>
         <div class="options-contenu">
             <section class="bloc-option">
-                <h2>Recherche vocale</h2>
-                <button id="voix" type="button" aria-describedby="note-voix">Recherche vocale</button>
-                <p id="note-voix">Expérimentale. Le microphone ne démarre qu’après le clic.</p>
-            </section>
-            <section class="bloc-option">
-                <h2>Carte</h2>
-                <div id="choix-vue-carte">
-                    <label for="vue-carte">Fond de carte</label>
-                    <select id="vue-carte" aria-describedby="statut-carte">
-                        <option value="plan">Plan</option>
-                        <option value="satellite">Satellite IGN · expérimental</option>
-                        <option value="hybride">Hybride IGN · expérimental</option>
-                        <option value="3d">Vue inclinée · expérimentale</option>
-                    </select>
-                </div>
-                <p id="note-vues-carte" class="status" hidden>Avec Leaflet, seul le plan 2D est disponible.</p>
-                <a class="correction" href="https://www.openstreetmap.org/fixthemap">Signaler une erreur de carte</a>
-            </section>
-            <section class="bloc-option">
                 <h2>Guidage vocal</h2>
                 <button id="annonces-vocales" type="button" aria-pressed="false">Activer les annonces</button>
                 <p id="annonces-statut" class="status" role="status">Désactivées.</p>
@@ -127,7 +145,7 @@
             </section>
             <section class="bloc-option">
                 <h2>Monument 3D</h2>
-                <p>Prototype expérimental : Tour Eiffel uniquement.</p>
+                <p>Prototype expérimental : quelques monuments connus, modèles stylisés.</p>
                 <a class="lien-monument" href="./monuments.html">Ouvrir le prototype 3D</a>
             </section>
         </div>

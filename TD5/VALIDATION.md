@@ -333,3 +333,62 @@ Cette section est le statut courant. Les paragraphes antérieurs décrivant une 
 **Erreurs de lancement consignées.** Deux appels de cette reprise n’ont pas lancé le test parce que le champ de répertoire de travail était mal transcrit. Le premier wrapper a affiché `OpenError: Could not find a part of the path` avant le démarrage de npm, mais son processus wrapper a retourné `0` après avoir continué; le second wrapper s’est arrêté avec code `1` sur le même défaut de chemin. Aucun test n’a tourné dans ces appels. En utilisant le répertoire courant du dépôt sans chemin recopié, la commande exacte ci-dessus a passé, code `0`. Une tentative de lecture de `chrome://inspect/#devices` a également été refusée par la politique de l’outil navigateur, qui n’accepte que HTTP/HTTPS; aucun contournement n’a été tenté.
 
 Les journaux bruts de cette publication et de la recette restent sous `logs/raw/` et ne sont pas inclus dans Git. Aucun fichier racine ni TD1 à TD4 n’a été modifié.
+
+## Complément — recherche vocale, carte proche et GLB — 15 décembre 2026
+
+État local uniquement; cette section ne change pas le commit publié et ne constitue pas un déploiement.
+
+| Contrôle | Résultat actuel | Preuve et limite |
+|---|---|---|
+| Bouton vocal et transcription visible | RÉUSSI EN SIMULATION | `npm.cmd --prefix TD5/tests run test:voix`, code 0, zéro erreur JS. Transcription simulée, deux résultats IGN et choix manuel; callback tardif d’une session remplacée ignoré. Captures dans `docs/preuves/TD5-VOIX-RECHERCHE-SIMULEE-*-20261215194319.png`. La reconnaissance effective de cette version locale n’a pas été retestée sur S25. |
+| Menu du fond de carte | RÉUSSI EN ÉMULATION | Visible superposé au bord de la carte; Leaflet mobile ne permet que Plan et l’indique. Confirmé par captures vocales et responsive; les tuiles de recette sont vides/interceptées, donc la recette ne qualifie pas la disponibilité réelle d’OSM. |
+| Nouveaux modèles 3D | RÉUSSI EN PLAYWRIGHT | Colisée, pyramide stylisée et Tour de Pise chargés depuis les assets locaux; titre, repère et lien d’itinéraire changent avec la sélection. Requête vide ne réactive pas Babylon; deux sélections retardées gardent une seule boucle. Voir `ux-monuments-cibles-correctif2-20261215.*`, code 0. |
+| Layout mobile | RÉUSSI EN ÉMULATION | 320×568, 390×844 et 844×390 : document sans débordement, Leaflet sélectionné, commandes principales visibles et cibles actives d’au moins 44 px. La recette initiale échouait en paysage et a conduit à une règle CSS ciblée; après correction le même script passe. Émulation Chromium, pas une validation sur appareil. |
+| Socle principal | RÉUSSI, RÉGRESSION ESSENTIELLE | `test:essentiel` : 19/19 tests Node; parcours recherche, route, GPS et démarrage/arrêt boussole, code 0. Les API et capteurs automatisés sont simulés. |
+
+**Limites à présenter sans ambiguïté.** Le catalogue comporte quatre éléments au total et ne recherche pas dans le monde entier. La pyramide est une forme égyptienne générique, pas un modèle fidèle de Khéops. Les trois nouveaux GLB représentent 4 200 180 octets; ils ne sont chargés qu’à la demande, mais alourdissent le dépôt publié. Les quatre modèles restent illustratifs et non géoréférencés. La commande vocale dépend du navigateur et peut transmettre l’audio à son service de reconnaissance. Le menu sur téléphone reste au plan OSM/Leaflet.
+
+**Erreurs et corrections.** Les deux premières recettes monument ont échoué sur des sélecteurs/attentes de test asynchrones; une troisième révélait une comparaison test trop stricte entre le libellé de recherche avec ville et le titre du modèle. Après correction des seuls tests, la recette ciblée finale passe. La recette responsive initiale a révélé que les actions GPS étaient hors écran en paysage court; correction réelle du CSS puis même recette réussie. Commandes, états, sorties et codes de ces essais sont détaillés dans `docs/COMMANDES.md`. Les détails complets stdout/stderr des recettes monument et essentielle restent dans les fichiers `logs/raw/ux-*-20261215.*`, ignorés par Git.
+
+Aucun TD1–TD4, fichier racine, archive Drive, commit ou push n’a été modifié/créé pour cette mise à jour. La page GitHub Pages reste inchangée.
+
+## Sélecteur de fonds et recherche mobile — 15 décembre 2026
+
+Cette validation remplace l’ancien état où Leaflet mobile ne proposait que le plan.
+
+| Contrôle | Résultat observé | Limite |
+|---|---|---|
+| Choix du fond sous Leaflet | Plan OSM, Satellite IGN et Relief IGN sont sélectionnables depuis le menu superposé en haut de la carte. Le trajet et ses trois points restent présents après le changement de fond; aucune requête OSRM supplémentaire n’est envoyée. | Playwright intercepte les tuiles WMTS durant ce parcours. |
+| Service WMTS IGN | `GetCapabilities` répond HTTP 200. À Nice, les tuiles Satellite IGN et Relief IGN testées répondent HTTP 200 (`image/jpeg`). | Vérification de deux tuiles, pas d’un inventaire national ni de la couverture hors France métropolitaine. |
+| Microphone | Le bouton vocal se trouve entre le champ et « Rechercher ». | Reconnaissance simulée; permission et qualité de transcription du S25 non vérifiées ici. |
+| Ergonomie responsive | Chromium à 320×568, 390×844 et 844×390 : aucune largeur débordante, commandes principales visibles, menu dans la carte sans recouvrir le zoom Leaflet, cible micro 44×46 px au plus petit format. | Émulation Chromium, pas une mesure sur écran physique. Captures dans `docs/preuves/TD5-RESPONSIVE-*-20261215202845.png`. |
+| MapLibre | Les modes Plan, Satellite, Hybride, Relief et 3D conservent le trajet. Le sélecteur est placé à gauche en mobile MapLibre pour ne pas recouvrir son zoom à droite. | Test Chromium; WMTS simulé, style vectoriel chargé dans le navigateur. |
+
+**Commandes finales.** `npm.cmd --prefix TD5/tests run test:essentiel` a terminé avec 19/19 tests Node, parcours mobile et transitions ciblées réussis, code `0`, stderr vide. `node .\TD5\tests\lancer.mjs --stabilisation` a validé les cinq vues MapLibre et l’absence de recalcul OSRM au changement de fond, code `0`, stderr vide. `node .\TD5\tests\responsive-visuel.mjs` a validé les trois tailles, code `0`, stderr vide. Les sorties brutes sont dans `logs/raw/ux-fonds-essentiel-20261215-release-check.*`, `ux-maplibre-relief-20261215-final.*` et `ux-responsive-fonds-20261215-release-check.*`.
+
+**Échecs observés puis corrigés.** Une recette essentielle a d’abord échoué avec une assertion de texte périmée; l’interface et le test ont ensuite été alignés sur les métadonnées IGN. La première et la deuxième recette responsive ont échoué car le test ne calculait pas la coordonnée basse de la boîte du menu. La première recette MapLibre a trouvé un vrai chevauchement avec le bouton zoom. Le test responsive calcule désormais `bottom`, et la barre se place à gauche avec MapLibre, à droite avec Leaflet. Les sorties d’échec et les corrections sont détaillées dans `docs/COMMANDES.md` et `docs/JOURNAL.md`.
+
+Le travail reste local à TD5. Le site GitHub Pages publié n’a pas reçu ces modifications.
+
+## Carte agrandissable sur téléphone — 15 décembre 2026
+
+Le bouton « Agrandir » masque l’en-tête, la recherche et les panneaux pour donner environ 88 % de la hauteur visible au plan. « Réduire » rétablit la disposition et Échap ferme aussi le mode. Le redimensionnement est envoyé à Leaflet comme à MapLibre.
+
+La recette `node .\TD5\tests\responsive-visuel.mjs` passe en 320×568 (216 → 500 px), 390×844 (321 → 743 px) et 844×390 (286 → 343 px). Réduire restaure la hauteur initiale à 4 px près. La recette `node .\TD5\tests\lancer.mjs --stabilisation` confirme en MapLibre que la recherche est masquée, que le tracé reste visible, que la hauteur initiale revient et que l’agrandissement ne lance pas OSRM. Les deux commandes terminent en code `0`, stderr vide.
+
+**Corrections du scénario MapLibre.** Première tentative, code `1` car l’état asynchrone de la carte était une promesse imbriquée non attendue. Deuxième tentative, code `1` car le test comparait OSRM à la valeur absolue `1` alors que l’ajout antérieur de l’étape avait normalement porté le compteur à `2`. Troisième tentative, code `1` car le clic de démarrage de simulation était suivi immédiatement d’une lecture avant la fin de la transition asynchrone. Les attentes et la comparaison ont été corrigées. La recette finale passe, code `0`. Sorties conservées dans `logs/raw/ux-carte-agrandie-maplibre-final.*` et traces précédentes `ux-carte-agrandie-maplibre-correctif*.`, `ux-carte-agrandie-maplibre-diagnostic.*`.
+
+Les sorties Leaflet sont dans `logs/raw/ux-carte-agrandie-responsive-final.*`. Les captures de mise en page initiale sont `docs/preuves/TD5-RESPONSIVE-*-20261215205023.png`. La capture en mode agrandi est `logs/raw/carte-agrandie-20261215205023.png`. Les fonds de carte de ces recettes ne valident pas la réception réelle des tuiles. Cette émulation ne remplace pas l’essai sur le S25. Aucun commit, push ou déploiement n’a été effectué.
+
+
+## Guide de démarrage et confusion GPS — 15 décembre 2026
+
+Le problème observé est concret : « Ma position » lance le suivi et affiche le point bleu, mais n’ajoute pas automatiquement ce point comme départ. Le guide « Guide pas à pas » indique maintenant qu’il faut ouvrir « Options GPS » puis toucher « Utiliser ma position comme départ ». Il explique aussi le choix d’une destination, le départ manuel, le calcul du trajet, l’agrandissement de la carte et les refus de permission. Le message GPS de refus indique les réglages à vérifier et l’action à refaire.
+
+**Recette essentielle.** Commande `node .\TD5\tests\lancer.mjs --essentiel`, code `0`, stderr vide. stdout confirme le guide, l’ajout explicite du départ GPS, le départ manuel, les permissions, le parcours IGN/OSRM, GPS arrêté/redémarré et simulation. Le scénario de refus GPS vérifie également le message d’aide visible.
+
+**Recette responsive.** `node .\TD5\tests\responsive-visuel.mjs`, code `0`, stderr vide. Popover du guide entièrement dans l’écran aux trois dimensions : 320×568, zone 294×398 px; 390×844, 359×544 px; 844×390, 416×273 px. Le texte peut défiler dans le panneau, sans déplacer la carte ni créer de débordement. Le reste de la recette confirme le cycle d’agrandissement. Sorties finales dans `logs/raw/ux-guide-demarrage-responsive-final.*` et `logs/raw/ux-guide-demarrage-essentiel-final.*`.
+
+**Limite de la recette générale.** `node .\TD5\tests\lancer.mjs` termine en code `1` pendant son scénario distinct de caméra, car le bouton `#ouvrir-ar` est désactivé dans ce contexte Playwright. Les assertions précédentes du guide, du refus GPS et du statut GPS sont franchies. Cela ne constitue pas un essai physique de la caméra. Sortie finale dans `logs/raw/ux-guide-demarrage-parcours-final.*`; plusieurs attentes anciennes de ce parcours ont été alignées sur les libellés actuels avant d’atteindre ce blocage.
+
+Aucun test physique S25, commit, push ni déploiement n’a été réalisé. Les changements restent locaux à TD5.

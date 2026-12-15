@@ -534,3 +534,116 @@ The API URLs, GPS fixes, routes and tiles in the automated public recipe are int
 Deux appels d’essai antérieurs n’ont pas lancé Playwright car le chemin du répertoire de travail comportait une faute dans `multimédia`. Le premier a échoué avant création du processus avec l’erreur système 267. Le second a renvoyé npm `ENOENT` pour `TD5/tests/package.json`, code `-4058`. Aucun scénario n’a tourné. La commande a ensuite été exécutée depuis la racine correcte et a réussi.
 
 **Correction de journalisation des empreintes.** Une première enveloppe PowerShell a trouvé `ASSETS=12 MISMATCHES=0`, mais a renvoyé `1` car la redirection de la fonction supprimait sa valeur de retour utilisée pour fixer le code. Les douze comparaisons elles-mêmes étaient toutes positives. L’enveloppe a été corrigée : elle décide à partir de la dernière ligne `ASSETS=12 MISMATCHES=0` et d’un stderr vide. La relance enregistre code `0` dans `../logs/raw/pages-assets-f0c1c62-20261215.exit.txt`; aucune différence d’empreinte n’a été masquée.
+
+## Ergonomie vocale, carte et modèles 3D — 15 décembre 2026
+
+Les commandes ci-dessous ont été lancées à la racine du dépôt. Les requêtes IGN/routage et les événements de navigateur sont simulés dans Playwright, sauf quand une recette indique explicitement une ressource locale chargée. Les logs bruts sont conservés dans `TD5/logs/raw/` et exclus de Git.
+
+### Recherche vocale et mobile
+
+Commande : `npm.cmd --prefix TD5/tests run test:voix` (stdout/stderr/code enregistrés sous `logs/raw/ux-voix-relance2-20261215.*`). Entrées : Chromium simulé, transcription « Tour Eiffel », réponses IGN fictives, arrêt/redémarrage avec callback tardif. stdout : transcription simulée, deux résultats IGN, choix manuel, transcription absente des logs; callback de l’ancienne session ignoré; `Erreurs JavaScript non gérées : 0`; deux captures créées. stderr vide, code `0`. Les captures montrent le bouton SVG près du champ, le texte reconnu et le sélecteur de carte au-dessus du plan.
+
+Commande initiale : `node .\TD5\tests\responsive-visuel.mjs`. Entrées : Chromium mobile simulé 320×568, 390×844, 844×390; tuiles OSM remplacées par une image SVG vide. stdout mesuré : 320×568 et 390×844 avaient les actions visibles; 844×390 donnait `coreActionsVisible=false`, carte 834×128, puis `[TEST][ERROR] AssertionError: Les commandes principales sortent du premier écran.` Code `1`. L’outil a fourni la sortie de processus combinée; aucun stderr distinct n’a été enregistré. La capture avant correction est `docs/preuves/TD5-RESPONSIVE-844x390-20261215195135.png`.
+
+Après ajout d’un layout compact pour paysage tactile court, même commande et entrées : stdout indique 320×568 (document 320, carte 306×216, actions visibles), 390×844 (document 390, carte 376×321, actions visibles), 844×390 (document 844, carte 526×286, actions visibles); `smallTargets=[]`, volets vides masqués et moteur Leaflet sur les trois formats. Trois captures finales sous `docs/preuves/TD5-RESPONSIVE-*-20261215195332.png`; zéro `pageerror`; code `0`. La sortie n’a pas été redirigée vers un fichier brut, elle a été observée dans la sortie de commande.
+
+### Catalogue de modèles
+
+Commande : `npm.cmd --prefix TD5/tests run test:monument-cible`, lancée avec sorties séparées dans `logs/raw/ux-monuments-cibles-20261215.*`, puis `ux-monuments-cibles-diagnostic-20261215.*`, `ux-monuments-cibles-correctif1-20261215.*` et `ux-monuments-cibles-correctif2-20261215.*`. Entrées : serveur HTTP local de tests, Chromium 159.0.8154.59, contrôleur Leaflet, ressources cartographiques et Babylon.js téléchargées selon disponibilité, fichiers GLB servis localement, réponse GLB retardée simulée pour le cas concurrent. Aucun appel de géocodage IGN ou de routage n’est fait par cette recette.
+
+- Premier lancement, code `1` : cache/visibilité et chargements GLB retardés passaient, mais la carte de transfert échouait à attendre l’élément `.leaflet-container`; le scénario de visibilité expirait aussi. Stderr donne les deux timeouts.
+- Lancement de diagnostic, code `1` : l’état désignait l’attente de carte monument puis la vérification du centre du Colisée. Cause confirmée : sélecteur test incorrect pour la classe Leaflet portée par le conteneur lui-même et absence d’`await` sur l’état asynchrone de la carte. Le titre attendu incluait par erreur la ville, absente du titre de modèle.
+- Première correction, code `1` : carte/lien passent; une assertion de test compare encore « Colisée · Rome » au titre réellement affiché « Aperçu 3D · Colisée ».
+- Deuxième correction, code `0`, stderr vide. stdout : `CARTE_MONUMENT_DESTINATION=PASS`; `CACHE_MODELE_ABSENT_HIDDEN_RETURN=PASS` avec 0 boucle de rendu; `CATALOGUE_GLBS=PASS` pour Colisée, Pyramide de Gizeh et Tour de Pise chargés localement, carte et lien actualisés; `SELECTIONS_RAPIDES_GLB_RETARDE=PASS` avec 2 requêtes et 1 boucle finale; `MONUMENT_BUREAU=PASS` à 1440×950 sans débordement; `PAGE_ERRORS=[]`.
+
+Les erreurs de ce groupe étaient des assertions Playwright mal ajustées, pas des défauts avérés des fonctionnalités. Les affirmations n’ont été retenues qu’après le passage final code `0`.
+
+### Recette essentielle et contrôles de syntaxe
+
+Commande : `npm.cmd --prefix TD5/tests run test:essentiel` (sorties séparées sous `logs/raw/ux-essentiel-mise-a-jour-20261215.*`). Entrées : 19 tests Node, Chromium 159.0.8154.59, recherche IGN/route OSRM et position GPS simulées. stdout : `tests 19`, `pass 19`, `fail 0`; recherche et réponse OSRM simulées avec géométrie/distance/durée; arrêt/redémarrage GPS et boussole; navigation/simulation locale vérifiées. stderr vide, code `0`.
+
+Contrôles exécutés : `git diff --check`, `node --check TD5\app.js`, `node --check TD5\monuments.js`, `node --check TD5\tests\monuments-cibles.mjs`; stdout et stderr vides, code `0` pour chacun.
+
+Contrôle des nouveaux modèles : `Get-ChildItem 'TD5\assets\colosseum*','TD5\assets\egyptian-pyramid*','TD5\assets\leaning-tower*' | ForEach-Object { $hash = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256; '{0} | {1} | {2}' -f $_.Name,$_.Length,$hash.Hash }`. La sortie confirme trois licences de 760 octets et les tailles suivantes. SHA-256 des GLB :
+
+| Fichier | Octets | SHA-256 |
+|---|---:|---|
+| `colosseum-light.glb` | 1 564 772 | `0382096c258422778c4e81ac1075722622a33f74c098d071493a2c48b995e95f` |
+| `egyptian-pyramid.glb` | 976 904 | `6cd1a948227977b237d72bf299d5712c34ad09334176ad143cb5475233d7d1f4` |
+| `leaning-tower-of-pisa-light.glb` | 1 658 504 | `6d28ef13488734f13791125efd8968062f1cb8042083ab8c14a071cb778ac31f` |
+
+Leur poids combiné est de 4 200 180 octets, chargés un par un après sélection. Les trois textes de licence CC0 copiés avec les modèles font chacun 760 octets. Aucun test de rendu ou performance physique n’est déduit de ces tailles.
+
+## Vérification des fonds de carte mobiles — 15 décembre 2026
+
+### Vérification réelle des métadonnées et tuiles IGN
+
+La requête officielle `GetCapabilities` et deux tuiles à Nice ont été demandées avec `Invoke-WebRequest`. Coordonnées publiques de test : 43.700°, 7.2706°; matrice 13, colonne 4261, ligne 2988.
+
+```powershell
+Invoke-WebRequest -Uri 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetCapabilities&VERSION=1.0.0' -TimeoutSec 30 -UseBasicParsing
+Invoke-WebRequest -Uri 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_0_19&TILEMATRIX=13&TILEROW=2988&TILECOL=4261' -TimeoutSec 30 -UseBasicParsing
+Invoke-WebRequest -Uri 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ELEVATION.SLOPES&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_6_14&TILEMATRIX=13&TILEROW=2988&TILECOL=4261' -TimeoutSec 30 -UseBasicParsing
+```
+
+Sortie observée, code de sortie `0`; stderr vide.
+
+```text
+HTTP 200 application/xml
+LAYER ELEVATION.SLOPES | TITLE=Relief du terrain (MNT BD ALTI®) | FORMAT=image/jpeg
+LAYER GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2 | TITLE=Plan IGN | FORMAT=image/png
+LAYER ORTHOIMAGERY.ORTHOPHOTOS | TITLE=Photographies aériennes | FORMAT=image/jpeg
+SAMPLE TILE nice z=13 x=4261 y=2988
+satellite: HTTP 200 type=image/jpeg bytes=12611
+relief: HTTP 200 type=image/jpeg bytes=4482
+```
+
+L’intitulé « Relief du terrain (MNT BD ALTI®) » vient des métadonnées retournées, et non d’une déduction basée sur l’identifiant `ELEVATION.SLOPES`. Une tuile par couche a été vérifiée. Le plan OSM reste la couche de base lors de l’affichage du relief, et les tuiles OSM ne sont ni préchargées ni téléchargées en lot.
+
+### Recettes Playwright finales
+
+| Commande exacte | Sortie observée | stderr | Code |
+|---|---|---|---:|
+| `npm.cmd --prefix TD5/tests run test:essentiel` | `tests 19`, `pass 19`, `fail 0`; Chromium 159.0.8154.59; sélecteur Leaflet, bascule satellite/relief, tracé préservé, une seule requête OSRM, GPS simulé et transitions. | Vide | 0 |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | Cinq vues MapLibre vérifiées; le passage à Relief préserve route et jalons, l’interaction zoom reste cliquable, le changement de fond ne recalcule pas l’itinéraire. WMTS IGN intercepté par le test. | Vide | 0 |
+| `node .\TD5\tests\responsive-visuel.mjs` | Trois formats réussis : 320×568, 390×844, 844×390; aucun débordement; les commandes principales sont visibles; le menu n’empiète pas sur les commandes zoom; bouton vocal 44×46 px à 320 px. | Vide | 0 |
+
+Les sorties réelles sont enregistrées dans `logs/raw/ux-fonds-essentiel-20261215-release-check.*`, `logs/raw/ux-maplibre-relief-20261215-final.*` et `logs/raw/ux-responsive-fonds-20261215-release-check.*`. Les captures correspondantes sont `docs/preuves/TD5-RESPONSIVE-320x568-20261215202845.png`, `TD5-RESPONSIVE-390x844-20261215202845.png` et `TD5-RESPONSIVE-844x390-20261215202845.png`.
+
+### Échecs et corrections
+
+| Commande | Échec observé | Cause et correction |
+|---|---|---|
+| `npm.cmd --prefix TD5/tests run test:essentiel` (première tentative) | Code `1`; assertion du texte d’aide, texte réel `Fonds IGN disponibles en France métropolitaine.` | Le test attendait un ancien libellé. Après examen des métadonnées WMTS, l’interface et le test ont été nommés « Satellite et relief IGN ». Deux exécutions ultérieures de la recette essentielle ont réussi, la dernière étant celle du tableau. Logs `ux-fonds-essentiel-20261215.*` et `ux-fonds-essentiel-20261215-final.*`. |
+| `node .\TD5\tests\responsive-visuel.mjs` (deux tentatives) | Code `1`; l’assertion de placement échouait alors que les captures montraient le menu correctement placé. | La mesure renvoyait `undefined` pour `bottom`, car cette coordonnée n’était pas incluse dans l’objet de géométrie. Ajout de `bottom`, ajout d’un contrôle d’absence de chevauchement avec le zoom, puis recette finale code `0`. Logs `ux-responsive-fonds-20261215.*`. |
+| `node .\TD5\tests\lancer.mjs --stabilisation` (première tentative) | Code `1`; clic zoom MapLibre timeoutait, le sélecteur recevait le clic. | Les deux éléments étaient au même angle supérieur en mode MapLibre mobile. La classe `maplibre-active` déplace maintenant le sélecteur à gauche; le contrôle zoom à droite est ensuite cliquable. Relance finale code `0`; WMTS intercepté. Logs `ux-maplibre-relief-20261215-attempt2.*` et `ux-maplibre-relief-20261215-final.*`. |
+
+Les API de géocodage/routage Playwright restent simulées. L’appel WMTS réel ci-dessus vérifie les métadonnées et les réponses HTTP de deux tuiles, pas la fiabilité future, l’intégralité de la couverture ni une session sur téléphone.
+
+## Carte agrandissable — 15 décembre 2026
+
+| Commande exacte | Entrées et stdout observés | stderr | Code |
+|---|---|---|---:|
+| `node .\TD5\tests\responsive-visuel.mjs` | Viewports simulés 320×568, 390×844, 844×390. Hauteurs carte compacte/agrandie/réduite : `216/500/216`, `321/743/321`, `286/343/286` px. Recherche et panneaux masqués, zoom et sélecteur accessibles, aucun chevauchement testé. Trois captures créées. | Vide | 0 |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | Chromium 159.0.8154.59. MapLibre agrandie puis réduite, tracé préservé, hauteur compacte restaurée, aucune nouvelle requête OSRM. Cinq vues et simulation d’itinéraire ensuite vérifiées. | Vide | 0 |
+
+Logs complets : `logs/raw/ux-carte-agrandie-responsive-final.stdout.log`, `ux-carte-agrandie-responsive-final.stderr.log`, `ux-carte-agrandie-maplibre-final.stdout.log`, `ux-carte-agrandie-maplibre-final.stderr.log`. Capture agrandie : `logs/raw/carte-agrandie-20261215205023.png`.
+
+**Échecs du test MapLibre avant validation finale.** La première exécution a échoué sur un état asynchrone imbriqué non attendu. La deuxième comparait le nombre OSRM à `1` au lieu du nombre relevé avant agrandissement, déjà porté à `2` par l’étape du parcours. La troisième a lu l’état de simulation avant la fin de sa transition asynchrone. Les corrections ont été ajoutées aux assertions et attentes. Les sorties des tentatives 2 et 3 sont conservées dans `logs/raw/ux-carte-agrandie-maplibre-correctif.*` et `ux-carte-agrandie-maplibre-correctif2.*`. La première tentative partageait le nom de log de la dernière validation, qui l’a remplacé. Son assertion observée est consignée ci-dessus, mais son stdout/stderr brut n’est plus disponible. La tentative de diagnostic réussie est dans `ux-carte-agrandie-maplibre-diagnostic.*`. Le test final est réussi, code `0`.
+
+**Contrôles statiques.** `node --check .\TD5\app.js`, `node --check .\TD5\carte.mjs`, `node --check .\TD5\tests\responsive-visuel.mjs`, `node --check .\TD5\tests\stabilisation.mjs` et `git diff --check` terminent chacun en code `0`. stdout regroupé dans `logs/raw/ux-carte-agrandie-static-final.stdout.log`; aucune erreur syntaxique ou whitespace en stderr.
+
+**Échec documentaire corrigé.** Le premier `git diff --check` a renvoyé le code `2` et signalé la fin de ligne CRLF des derniers paragraphes ajoutés dans quatre fichiers Markdown. Les fichiers ont été normalisés en LF, puis `git diff --check` a terminé en code `0`. L’erreur initiale est reproduite dans cette entrée, mais sa sortie brute n’a pas été conservée.
+
+
+## Guide de démarrage pas à pas — 15 décembre 2026
+
+| Commande exacte | Entrées et stdout observés | stderr | Code |
+|---|---|---|---:|
+| `node .\TD5\tests\lancer.mjs --essentiel` | Chromium 159.0.8154.59. Guide vérifié sur destination, point bleu distinct du départ, départ GPS et manuel, calcul du chemin et permission refusée. Recherche IGN, géométrie OSRM, GPS, changement de départ et simulation testés. | Vide | 0 |
+| `node .\TD5\tests\responsive-visuel.mjs` | Viewports 320×568, 390×844, 844×390. Guide ouvert et entièrement dans le viewport; panneaux défilants internes. Aucun débordement. Mesures popover 294×398, 359×544 et 416×273 px. Contrôles d’agrandissement existants toujours réussis. | Vide | 0 |
+| `node .\TD5\tests\lancer.mjs` | Chromium 159.0.8154.59. Après le parcours de navigation et de refus GPS, la recette s’arrête au test caméra lorsque Playwright tente de cliquer `#ouvrir-ar`, qui est désactivé. | Timeout Playwright, bouton désactivé | 1 |
+
+Logs stdout/stderr : `logs/raw/ux-guide-demarrage-essentiel-final.*`, `ux-guide-demarrage-responsive-final.*`, `ux-guide-demarrage-parcours-final.*`. Les captures responsive finales portent le suffixe `20261215215449`.
+
+**Échecs corrigés durant la recette générale.** Le test appelait `assert.match` sur son assertion personnalisée, qui ne la prend pas en charge; remplacé par `includes`. Une assertion attendait « Arrivée probable » alors que l’itinéraire simulé s’arrêtait à 63 m de la destination et que l’application signalait correctement l’absence de segment piéton vérifié. Deux libellés d’état GPS obsolètes ont été remplacés par les textes actuels. Le test caméra a aussi été préparé en ouvrant « Options » et en activant explicitement la boussole avant de demander la caméra. L’exécution finale demeure bloquée car le bouton caméra est désactivé dans le contexte Playwright. Tentatives et sorties conservées sous `logs/raw/ux-guide-demarrage-parcours*`.

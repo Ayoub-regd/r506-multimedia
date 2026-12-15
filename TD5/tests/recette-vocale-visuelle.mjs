@@ -68,6 +68,23 @@ try {
     });
 
     await page.goto(`http://127.0.0.1:${adresse.port}/index.html?carte=leaflet`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelector("#vue-carte")
+        && !document.querySelector("#vue-carte").disabled);
+    assert.equal(await page.locator("#voix").getAttribute("aria-label"), "Recherche vocale");
+    assert.equal(await page.locator("#voix svg").count(), 1, "Le bouton voix porte son icône SVG intégrée.");
+    assert.equal(await page.locator("#voix").evaluate(el => el.closest("form")?.id), "recherche",
+        "La commande vocale est voisine du champ de recherche.");
+    const barreRecherche = await page.evaluate(() => {
+        const input = document.querySelector("#adresse").getBoundingClientRect();
+        const micro = document.querySelector("#voix").getBoundingClientRect();
+        const carte = document.querySelector("#carte").getBoundingClientRect();
+        const fond = document.querySelector("#vue-carte").getBoundingClientRect();
+        return { inputTop: input.top, microTop: micro.top, fondTop: fond.top, carteTop: carte.top };
+    });
+    assert(Math.abs(barreRecherche.inputTop - barreRecherche.microTop) < 3,
+        "Champ de saisie et bouton micro sont sur la même ligne.");
+    assert(Math.abs(barreRecherche.carteTop - barreRecherche.fondTop) < 50,
+        "Le sélecteur de fond se trouve directement sur la carte mobile.");
     await page.locator("#voix").click();
     await page.waitForFunction(() => document.querySelector("#statut-recherche").textContent.includes("Écoute active"));
     const session1 = await page.evaluate(() => window.testVoiceSessions.length - 1);
@@ -76,6 +93,8 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#resultats button").length === 2);
 
     assert.equal(await page.locator("#adresse").inputValue(), "Tour Eiffel");
+    assert.match(await page.locator("#statut-recherche").innerText(), /Entendu « Tour Eiffel »/,
+        "Le statut confirme visuellement le texte reconnu et le résultat de la recherche.");
     assert(requetesIGN.length === 2 && requetesIGN.every(r => r.q === "Tour Eiffel"));
     assert(requetesIGN.some(r => r.index === "address") && requetesIGN.some(r => r.index === "poi"));
     const destinations = await page.locator("#destination").innerText();

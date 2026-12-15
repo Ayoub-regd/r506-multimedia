@@ -51,6 +51,7 @@ let etatIGN = "Inactif";
 let etatOSRM = "Inactif";
 let etatVoix = (window.SpeechRecognition || window.webkitSpeechRecognition) ? "Disponible" : "Indisponible";
 let reconnaissanceVoix = null;
+let requeteVocale = false;
 let numeroAnnonceTrajet = 0;
 const annoncesNavigation = creerAnnonces({
     synthese: window.speechSynthesis,
@@ -237,19 +238,14 @@ async function initialiserCarte() {
         afficherPoints();
         carte.setMode("plan");
         if (destination) carte.setView(destination, 16);
-        if (carte.moteur.startsWith("Leaflet")) {
-            $("choix-vue-carte").hidden = true;
-            $("note-vues-carte").hidden = false;
-            texte("statut-carte", "");
-        } else {
-            $("choix-vue-carte").hidden = false;
-            $("note-vues-carte").hidden = true;
-            texte("statut-carte", "");
-        }
+        definirVuesCarte(carte.moteur);
+        $("agrandir-carte").disabled = false;
+        texte("statut-carte", "");
     } catch (erreur) {
         etatCarte = "Indisponible";
         $("choix-vue-carte").hidden = true;
         $("note-vues-carte").hidden = true;
+        $("agrandir-carte").disabled = true;
         texte("statut-carte", "Carte indisponible. Recherche et guidage restent accessibles.");
         journaliser("MAP", "error", "Carte indisponible.");
     }
@@ -378,7 +374,7 @@ function demarrerGPS() {
             progressionEnAttente = null;
             if (code === 1) {
                 journaliser("GPS", "warn", "Autorisation GPS refusée.");
-                arreterGPS("Géolocalisation refusée. Vérifiez les permissions du site.");
+                arreterGPS("Géolocalisation refusée. Autorisez la position dans les réglages de ce site et vérifiez que la localisation du téléphone est activée, puis réessayez « Ma position ».");
             } else {
                 gps = code === 3 ? "Délai GPS dépassé. Le suivi continue." : "Position indisponible. Le suivi continue.";
                 journaliser("GPS", "warn", gps, 10000);
@@ -389,7 +385,7 @@ function demarrerGPS() {
         progressionEnAttente = null;
         gpsMesureValide = false;
         const refus = ["NotAllowedError", "SecurityError"].includes(erreur?.name);
-        gps = refus ? "Géolocalisation refusée. Vérifiez les permissions du site."
+        gps = refus ? "Géolocalisation refusée. Autorisez la position dans les réglages de ce site et vérifiez que la localisation du téléphone est activée, puis réessayez « Ma position »."
             : "Impossible de démarrer le suivi GPS.";
         journaliser("GPS", refus ? "warn" : "error", gps);
         actualiser();
@@ -398,6 +394,44 @@ function demarrerGPS() {
     suivi = identifiant;
     journaliser("GPS", "info", "Suivi demandé.");
     actualiser();
+}
+
+function definirVuesCarte(moteur) {
+    const leaflet = moteur.startsWith("Leaflet");
+    const vues = leaflet
+        ? [["plan", "Plan · OSM"], ["satellite", "Satellite · IGN (France)"], ["relief", "Relief · IGN"]]
+        : [["plan", "Plan · OSM"], ["satellite", "Satellite · IGN"], ["hybride", "Hybride · expérimental"],
+            ["relief", "Relief · IGN"], ["3d", "Vue inclinée · expérimentale"]];
+    $("vue-carte").replaceChildren(...vues.map(([valeur, libelle]) => {
+        const option = document.createElement("option");
+        option.value = valeur;
+        option.textContent = libelle;
+        return option;
+    }));
+    $("vue-carte").value = "plan";
+    $("choix-vue-carte").hidden = false;
+    $("carte").parentElement.classList.toggle("maplibre-active", !leaflet);
+    $("note-vues-carte").hidden = !leaflet;
+    if (leaflet) texte("note-vues-carte", "Satellite et relief IGN · France métropolitaine.");
+}
+
+function definirCarteAgrandie(agrandie) {
+    document.body.classList.toggle("carte-agrandie", agrandie);
+    const bouton = $("agrandir-carte");
+    const nom = agrandie ? "Réduire la carte" : "Agrandir la carte";
+    bouton.setAttribute("aria-label", nom);
+    bouton.setAttribute("aria-expanded", String(agrandie));
+    bouton.title = nom;
+    texte("libelle-taille-carte", agrandie ? "Réduire" : "Agrandir");
+    requestAnimationFrame(() => carte?.resize?.());
+    journaliser("MAP", "info", agrandie ? "Mode carte agrandie activé." : "Affichage normal de la carte rétabli.", 2000);
+}
+
+function definirBoutonVoix(ecoute) {
+    const libelle = ecoute ? "Arrêter l’écoute" : "Recherche vocale";
+    $("voix").setAttribute("aria-label", libelle);
+    $("voix").title = libelle;
+    $("voix").setAttribute("aria-pressed", String(ecoute));
 }
 
 function annulerRecherche() {
@@ -457,8 +491,11 @@ async function chercher(event) {
     event.preventDefault();
     const saisie = $("adresse").value.trim();
     if (simulation || saisie.length < 3) return;
+    const depuisVoix = requeteVocale;
+    requeteVocale = false;
     if (performance.now() - derniereRecherche < 1000) {
-        texte("statut-recherche", "Attendez une seconde avant de relancer la recherche.");
+        texte("statut-recherche", (depuisVoix ? `Entendu « ${saisie} ». ` : "")
+            + "Attendez une seconde avant de relancer la recherche.");
         return;
     }
     annulerRecherche();
@@ -520,13 +557,14 @@ async function chercher(event) {
         resultats.hidden = !resultats.children.length;
         etatIGN = erreurs.length ? "Réponse partielle" : "Réponse reçue";
         const avertissement = erreurs.length ? " Certains résultats IGN sont indisponibles." : "";
-        texte("statut-recherche", (resultats.hidden ? "Aucun résultat IGN." : "Choisissez une destination parmi les adresses et lieux.") + avertissement);
+        const retour = (resultats.hidden ? "Aucun résultat IGN." : "Choisissez une destination parmi les adresses et lieux.") + avertissement;
+        texte("statut-recherche", depuisVoix ? `Entendu « ${saisie} ». ${retour}` : retour);
         if (erreurs.length) journaliser("GEOCODING", "warn", "Une source IGN est indisponible; résultats partiels conservés.");
         journaliser("GEOCODING", "info", resultats.hidden ? "Aucun résultat." : "Résultats d’adresses et/ou de lieux affichés.");
     } catch (erreur) {
         if (recherche !== controleur) return;
         etatIGN = "En échec";
-        texte("statut-recherche", "IGN · " + erreur.message);
+        texte("statut-recherche", (depuisVoix ? `Entendu « ${saisie} ». ` : "") + "IGN · " + erreur.message);
         journaliser("GEOCODING", "warn", erreur.message);
     } finally {
         if (recherche === controleur) recherche = null;
@@ -558,8 +596,7 @@ function lancerRechercheVocale() {
         reconnaissance.maxAlternatives = 1;
         reconnaissanceVoix = reconnaissance;
         etatVoix = "Démarrage";
-        texte("voix", "Arrêter l’écoute");
-        $("voix").setAttribute("aria-pressed", "true");
+        definirBoutonVoix(true);
         reconnaissance.onstart = () => {
             if (reconnaissanceVoix !== reconnaissance) return;
             etatVoix = "Écoute active";
@@ -577,6 +614,7 @@ function lancerRechercheVocale() {
                 return;
             }
             $("adresse").value = transcription;
+            requeteVocale = true;
             etatVoix = "Recherche envoyée";
             journaliser("GEOCODING", "info", "Transcription vocale reçue; texte absent des logs.");
             $("recherche").requestSubmit();
@@ -593,8 +631,7 @@ function lancerRechercheVocale() {
             };
             const message = messages[event.error] ?? "Erreur de reconnaissance vocale.";
             reconnaissanceVoix = null;
-            texte("voix", "Recherche vocale");
-            $("voix").setAttribute("aria-pressed", "false");
+            definirBoutonVoix(false);
             etatVoix = message;
             texte("statut-recherche", message + " Vous pouvez saisir votre recherche.");
             journaliser("GEOCODING", "warn", "Reconnaissance vocale en échec; détail : " + message);
@@ -603,8 +640,7 @@ function lancerRechercheVocale() {
         reconnaissance.onend = () => {
             if (reconnaissanceVoix !== reconnaissance) return;
             reconnaissanceVoix = null;
-            texte("voix", "Recherche vocale");
-            $("voix").setAttribute("aria-pressed", "false");
+            definirBoutonVoix(false);
             if (etatVoix === "Écoute active" || etatVoix === "Démarrage") {
                 etatVoix = "Écoute terminée";
                 texte("statut-recherche", "Écoute terminée sans résultat. Saisissez votre recherche.");
@@ -616,8 +652,7 @@ function lancerRechercheVocale() {
     } catch {
         reconnaissanceVoix = null;
         etatVoix = "Démarrage refusé";
-        texte("voix", "Recherche vocale");
-        $("voix").setAttribute("aria-pressed", "false");
+        definirBoutonVoix(false);
         texte("statut-recherche", "Impossible de démarrer le microphone. Vérifiez la permission ou saisissez votre recherche.");
         journaliser("GEOCODING", "warn", "Démarrage de la reconnaissance vocale refusé.");
         afficherDiagnostic();
@@ -631,8 +666,7 @@ function arreterRechercheVocale() {
     reconnaissance.onstart = reconnaissance.onresult = reconnaissance.onerror = reconnaissance.onend = null;
     try { reconnaissance.abort(); } catch { /* Le navigateur a peut-être déjà arrêté le micro. */ }
     etatVoix = "Inactif";
-    texte("voix", "Recherche vocale");
-    $("voix").setAttribute("aria-pressed", "false");
+    definirBoutonVoix(false);
 }
 
 async function calculer() {
@@ -1028,27 +1062,33 @@ $("vue-carte").addEventListener("change", async () => {
     const mode = $("vue-carte").value;
     const disponible = await carte.setMode(mode);
     if (!disponible) {
-        $("vue-carte").value = "plan";
-        if (carte.moteur.startsWith("Leaflet")) {
-            $("choix-vue-carte").hidden = true;
-            $("note-vues-carte").hidden = false;
-            texte("statut-carte", "");
-        } else {
-            $("note-vues-carte").hidden = true;
-            texte("statut-carte", "Cette vue est indisponible. Le plan est conservé.");
-        }
+        definirVuesCarte(carte.moteur);
+        texte("statut-carte", "Cette vue est indisponible. Le plan est conservé.");
     } else {
-        $("choix-vue-carte").hidden = false;
-        $("note-vues-carte").hidden = true;
-        texte("statut-carte", mode === "satellite" || mode === "hybride"
-            ? "Vue expérimentale IGN : le chargement complet des images n’est pas garanti; des tuiles manquantes ont été observées à Paris."
-            : mode === "3d" ? "Vue inclinée 3D expérimentale. Le plan 2D reste disponible."
-                : "Plan disponible; trajet, points et position restent visibles.");
+        const messages = {
+            plan: "Plan OSM. Le trajet, les points et la position restent visibles.",
+            satellite: "Photographies aériennes IGN. La couverture dépend de la zone.",
+            hybride: "Satellite IGN avec les noms de lieux. Vue expérimentale.",
+            relief: "Relief du terrain IGN superposé aux rues du plan OSM. Disponible en France métropolitaine.",
+            "3d": "Vue inclinée expérimentale. Le plan 2D reste disponible.",
+        };
+        texte("statut-carte", messages[mode] ?? "Fond de carte changé.");
+    }
+});
+
+$("agrandir-carte").addEventListener("click", () => {
+    definirCarteAgrandie(!document.body.classList.contains("carte-agrandie"));
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && document.body.classList.contains("carte-agrandie")) {
+        event.preventDefault();
+        definirCarteAgrandie(false);
+        $("agrandir-carte").focus();
     }
 });
 
 $("recherche").addEventListener("submit", chercher);
-$("adresse").addEventListener("input", annulerRecherche);
+$("adresse").addEventListener("input", () => { requeteVocale = false; annulerRecherche(); });
 $("voix").onclick = lancerRechercheVocale;
 if (modeTest) {
     $("options-avancees").open = true;

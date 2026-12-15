@@ -12,6 +12,7 @@ export default async function verifierStabilisation(browser, base) {
     const reponsesHTTP = [];
     let appelsRoutage = 0;
     let appelsIGN = 0;
+    const appelsFondsIGN = [];
     let coordonneesDerniereRoute = 0;
     page.on("pageerror", erreur => erreurs.push(erreur.stack ?? erreur.message));
     page.on("console", message => { if (message.type() === "error") erreurs.push(message.text()); });
@@ -45,6 +46,11 @@ export default async function verifierStabilisation(browser, base) {
                 type: "Feature", properties: { label: nom }, geometry: { type: "Point", coordinates: point },
             }];
             return route.fulfill({ status: 200, json: { features } });
+        });
+        await contexte.route("https://data.geopf.fr/wmts**", route => {
+            appelsFondsIGN.push(new URL(route.request().url()).searchParams.get("LAYER"));
+            return route.fulfill({ status: 200, contentType: "image/svg+xml",
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' });
         });
         await contexte.route("https://routing.openstreetmap.de/routed-foot/**", route => {
             appelsRoutage++;
@@ -126,13 +132,35 @@ export default async function verifierStabilisation(browser, base) {
         assert.equal(avant.routeDansCadre, true, "Le trajet et ses jalons tiennent dans la carte avant le zoom.");
         assert.equal(avant.routePoints, 5);
         assert.equal(avant.points, 3);
+        const hauteurCompacte = await page.locator("#carte").evaluate(element => element.getBoundingClientRect().height);
+        const appelsRoutageAvantAgrandissement = appelsRoutage;
+        await page.locator("#agrandir-carte").click();
+        await page.waitForFunction(() => document.body.classList.contains("carte-agrandie"));
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const etatCarteAgrandie = await page.evaluate(async () => ({
+            hauteur: document.querySelector("#carte").getBoundingClientRect().height,
+            route: await window.testCarteState(),
+            rechercheMasquee: document.querySelector("#recherche").getClientRects().length === 0,
+        }));
+        assert.ok(etatCarteAgrandie.hauteur >= hauteurCompacte + 40,
+            "L’agrandissement MapLibre donne davantage de place à la carte.");
+        assert.equal(etatCarteAgrandie.rechercheMasquee, true, "La recherche est masquée en mode carte agrandie.");
+        assert.equal(etatCarteAgrandie.route.routeVisible, true, "Le tracé MapLibre reste visible après redimensionnement.");
+        assert.equal(appelsRoutage, appelsRoutageAvantAgrandissement,
+            "Agrandir la carte ne recalcule pas l’itinéraire.");
+        await page.locator("#agrandir-carte").click();
+        await page.waitForFunction(() => !document.body.classList.contains("carte-agrandie"));
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const hauteurCompacteRetablie = await page.locator("#carte").evaluate(element => element.getBoundingClientRect().height);
+        assert.ok(Math.abs(hauteurCompacteRetablie - hauteurCompacte) <= 4,
+            "Le bouton de réduction restaure la taille initiale de la carte MapLibre.");
         await page.locator(".maplibregl-ctrl-zoom-in").click();
         const apresZoom = await page.evaluate(() => window.testCarteState());
         assert.ok(apresZoom.zoom > avant.zoom, "Le zoom change réellement l’échelle.");
         assert.equal(apresZoom.route, true, "La géométrie complète reste présente après zoom.");
         assert.equal(apresZoom.routePoints, 5);
 
-        for (const vue of ["plan", "satellite", "hybride", "3d"]) {
+        for (const vue of ["plan", "satellite", "hybride", "relief", "3d"]) {
             await page.locator("#vue-carte").selectOption(vue);
             await page.waitForTimeout(350);
             const etat = await page.evaluate(() => window.testCarteState());
@@ -141,6 +169,7 @@ export default async function verifierStabilisation(browser, base) {
             assert.equal(etat.routeVisible, true, `Couche du trajet masquée dans la vue ${vue}.`);
             assert.equal(etat.points, 3, `Les points intermédiaires sont perdus dans la vue ${vue}.`);
             if (vue === "satellite" || vue === "hybride") assert.equal(etat.orthophoto, "visible");
+            if (vue === "relief") assert.equal(etat.relief, "visible", "La couche officielle de relief IGN doit apparaître.");
             if (vue === "3d") assert.ok(etat.pitch >= 50, "La caméra doit être inclinée en vue 3D.");
             assert.equal(appelsRoutage, 2, "Changer le fond ne déclenche pas de requête OSRM.");
         }
@@ -149,6 +178,7 @@ export default async function verifierStabilisation(browser, base) {
         });
 
         await page.locator("#demo").click();
+        await page.waitForFunction(() => window.testAppState().simulation);
         const demo = await page.evaluate(() => window.testAppState());
         assert.equal(demo.simulation, true);
         assert.equal(demo.points, 3);
@@ -171,7 +201,7 @@ export default async function verifierStabilisation(browser, base) {
         await page.locator("#carte").screenshot({
             path: resolve(import.meta.dirname, "../logs/raw/route-simulation-plan-mobile.png"),
         });
-        for (const vue of ["plan", "satellite", "hybride", "3d"]) {
+        for (const vue of ["plan", "satellite", "hybride", "relief", "3d"]) {
             await page.locator("#vue-carte").selectOption(vue);
             await page.waitForTimeout(300);
             const etat = await page.evaluate(() => window.testCarteState());
@@ -184,6 +214,7 @@ export default async function verifierStabilisation(browser, base) {
             assert.equal(etat.precision, true, "Le cercle de précision simulé reste affiché.");
             assert.equal(appelsRoutage, 2, "La simulation ne déclenche aucune requête de routage.");
         }
+        assert.ok(appelsFondsIGN.includes("ELEVATION.SLOPES"), "La vue relief demande la couche WMTS IGN prévue.");
         await page.locator("#carte").screenshot({
             path: resolve(import.meta.dirname, "../logs/raw/route-simulation-mobile.png"),
         });
@@ -232,8 +263,8 @@ export default async function verifierStabilisation(browser, base) {
         if (reponsesHTTP.length) console.log("[TEST-HTTP] " + JSON.stringify(reponsesHTTP));
         assert.deepEqual(erreurs, [], "Aucune erreur JavaScript non gérée.");
         return ["MapLibre réel : départ manuel sans GPS, étape intermédiaire, destination et itinéraire recalculé en trois points.",
-            "Le tracé à halo reste visible après zoom et dans les quatre vues; changer de vue n’ajoute aucune requête de routage.",
-            "La simulation suit la géométrie OSRM préalablement calculée; MapLibre et les fonds sont chargés réellement.",
+            "Le tracé reste visible dans les cinq vues Plan, Satellite, Hybride, Relief et 3D; changer de fond ne relance pas OSRM.",
+            "La simulation réutilise la géométrie OSRM; le fond vectoriel MapLibre est testé et les tuiles WMTS IGN sont simulées.",
             "La simulation de secours restaure le cadrage d’une destination importée sans itinéraire."];
     } finally {
         await contexte.close();

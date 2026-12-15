@@ -15,6 +15,7 @@ export default async function verifierEssentiel(browser, base) {
     let appelsRecherche = 0;
     let appelsRoute = 0;
     let coordonneesOSRM = "";
+    const appelsFondsIGN = [];
     page.on("pageerror", erreur => erreurs.push(erreur.message));
     page.on("request", requete => {
         if (requete.url().endsWith("/demo-route.mjs")) modulesDemo.push(requete.url());
@@ -24,6 +25,10 @@ export default async function verifierEssentiel(browser, base) {
         await contexte.route("https://tile.openstreetmap.org/**", route => route.fulfill({
             status: 200, contentType: "image/svg+xml", body: tuile,
         }));
+        await contexte.route("https://data.geopf.fr/wmts**", route => {
+            appelsFondsIGN.push(new URL(route.request().url()).searchParams.get("LAYER"));
+            return route.fulfill({ status: 200, contentType: "image/svg+xml", body: tuile });
+        });
         await contexte.route("https://data.geopf.fr/geocodage/search**", route => {
             appelsRecherche++;
             const requete = new URL(route.request().url()).searchParams.get("q") ?? "";
@@ -61,9 +66,15 @@ export default async function verifierEssentiel(browser, base) {
         urlStandard.searchParams.delete("test");
         await page.goto(urlStandard.href, { waitUntil: "domcontentloaded" });
         await page.locator(".leaflet-container").waitFor({ timeout: 10000 });
+        assert.equal(await page.locator("#guide-utilisation").evaluate(element => element.open), false,
+            "Le guide reste replié afin de préserver l’espace de la carte.");
         await page.locator("#guide-utilisation > summary").click();
         assert.equal(await page.locator("#guide-utilisation").evaluate(element => element.open), true,
-            "L’aide peut être ouverte à la demande.");
+            "Le guide peut être ouvert à la demande.");
+        const guide = await page.locator("#guide-contenu").innerText();
+        assert(["Le point bleu montre votre position, pas un trajet", "Utiliser ma position comme départ", "Départ manuel",
+            "Calculer l’itinéraire", "GPS refusé ?", "Agrandir", "Microphone et autres options"]
+            .every(texte => guide.includes(texte)), "Le guide explique le parcours et les causes de confusion usuelles.");
         await page.locator("#guide-utilisation > summary").click();
         assert.equal(await page.locator("#points-panel").evaluate(element => element.open), false,
             "Les points du trajet sont repliés à l’ouverture.");
@@ -77,12 +88,35 @@ export default async function verifierEssentiel(browser, base) {
             "La liste des consignes est présente avant le calcul et reste masquée.");
         assert.equal(await page.locator("#etapes-itineraire").isHidden(), true);
         assert.deepEqual(modulesDemo, [], "La fixture de démonstration n’est pas téléchargée au démarrage.");
-        await page.waitForFunction(() => document.querySelector("#choix-vue-carte").hidden
+        await page.waitForFunction(() => !document.querySelector("#choix-vue-carte").hidden
             && !document.querySelector("#note-vues-carte").hidden);
-        assert.equal(await page.locator("#vue-carte").isVisible(), false,
-            "Le menu des vues indisponibles est retiré quand Leaflet est actif.");
-        assert.match(await page.locator("#note-vues-carte").innerText(), /seul le plan 2D est disponible/,
-            "Le panneau explique pourquoi les autres vues n’apparaissent pas.");
+        assert.equal(await page.locator("#vue-carte").isVisible(), true,
+            "Le choix du fond de carte reste près de la carte en mode mobile.");
+        assert.equal(await page.locator('#vue-carte option[value="satellite"]').isDisabled(), false,
+            "Le satellite IGN est disponible avec Leaflet sur téléphone.");
+        assert.equal(await page.locator('#vue-carte option[value="relief"]').isDisabled(), false,
+            "Le relief IGN est disponible avec Leaflet sur téléphone.");
+        assert.equal(await page.locator('#vue-carte option[value="hybride"]').count(), 0,
+            "Les choix non pris en charge sont retirés du menu Leaflet.");
+        assert.match(await page.locator("#note-vues-carte").innerText(), /Satellite et relief IGN/,
+            "Le panneau décrit les couches IGN et leur couverture.");
+        const geometrieMobile = await page.evaluate(() => {
+            const boite = selecteur => {
+                const r = document.querySelector(selecteur).getBoundingClientRect();
+                return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width };
+            };
+            return { carte: boite("#carte"), toolbar: boite(".carte-toolbar"), saisie: boite("#adresse"),
+                voix: boite("#voix"), rechercher: boite("#chercher") };
+        });
+        assert.ok(geometrieMobile.toolbar.x >= geometrieMobile.carte.x
+            && geometrieMobile.toolbar.right <= geometrieMobile.carte.right + 1
+            && geometrieMobile.toolbar.y >= geometrieMobile.carte.y
+            && geometrieMobile.toolbar.bottom < geometrieMobile.carte.y + 110,
+        "Le sélecteur reste superposé en haut de la carte sans occuper un panneau éloigné sur mobile.");
+        assert.ok(Math.abs(geometrieMobile.saisie.y - geometrieMobile.voix.y) < 1
+            && geometrieMobile.voix.x > geometrieMobile.saisie.x
+            && geometrieMobile.rechercher.x > geometrieMobile.voix.x,
+        "Le bouton micro est placé entre le champ de recherche et le bouton Rechercher.");
         await page.locator("#demo").click();
         await page.waitForFunction(() => document.querySelector("#mode").textContent === "Simulation");
         assert.match(await page.locator("#demo-attribution").innerText(), /Fixture hors ligne/,
@@ -130,6 +164,24 @@ export default async function verifierEssentiel(browser, base) {
         assert.equal(appelsRecherche, 4, "Deux requêtes IGN (adresse et POI) sont exécutées pour chacune des deux saisies.");
         assert.equal(appelsRoute, 1);
         assert.match(coordonneesOSRM, /7\.266000,43\.700000;7\.270000,43\.697000/);
+
+        const requeteSatellite = page.waitForRequest(request => new URL(request.url()).searchParams.get("LAYER")
+            === "ORTHOIMAGERY.ORTHOPHOTOS", { timeout: 5000 });
+        await page.locator("#vue-carte").selectOption("satellite");
+        await requeteSatellite;
+        const routeSatellite = await page.evaluate(() => window.testCarteState());
+        assert.equal(routeSatellite.route, true, "Le tracé reste présent en vue satellite.");
+        assert.equal(routeSatellite.routePoints, 3, "La géométrie complète reste chargée en vue satellite.");
+
+        const requeteRelief = page.waitForRequest(request => new URL(request.url()).searchParams.get("LAYER")
+            === "ELEVATION.SLOPES", { timeout: 5000 });
+        await page.locator("#vue-carte").selectOption("relief");
+        await requeteRelief;
+        const routeRelief = await page.evaluate(() => window.testCarteState());
+        assert.equal(routeRelief.route, true, "Le tracé reste présent en vue relief.");
+        assert.equal(routeRelief.routePoints, 3, "La géométrie complète reste chargée en vue relief.");
+        assert.equal(appelsRoute, 1, "Le changement de fond ne recalcule pas l’itinéraire.");
+        await page.locator("#vue-carte").selectOption("plan");
 
         await page.locator("#demarrer").click();
         await page.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("GPS actif"),
@@ -179,10 +231,29 @@ export default async function verifierEssentiel(browser, base) {
         await page.waitForTimeout(1200);
         assert.equal(appelsRoute, 2, "Le changement de départ recalcule une fois le trajet, sans requêtes GPS répétées.");
         await page.locator("#arreter").click();
+
+        const pageGPSRefusee = await contexte.newPage();
+        pageGPSRefusee.on("pageerror", erreur => erreurs.push(erreur.message));
+        await pageGPSRefusee.addInitScript(() => {
+            let refuser;
+            Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+                watchPosition(success, error) { refuser = error; return 1; },
+                clearWatch() { refuser = null; },
+            } });
+            window.testRefuserGPS = () => refuser?.({ code: 1 });
+        });
+        await pageGPSRefusee.goto(urlStandard.href, { waitUntil: "domcontentloaded" });
+        await pageGPSRefusee.locator(".leaflet-container").waitFor({ timeout: 10000 });
+        await pageGPSRefusee.locator("#demarrer").click();
+        await pageGPSRefusee.evaluate(() => window.testRefuserGPS());
+        await pageGPSRefusee.waitForFunction(() => document.querySelector("#statut-gps").textContent.includes("réglages de ce site"));
+        assert.match(await pageGPSRefusee.locator("#statut-gps").textContent(), /localisation du téléphone.*Ma position/);
+        await pageGPSRefusee.close();
         assert.deepEqual(erreurs, [], "Aucune exception JavaScript ne survient pendant ce parcours.");
 
         return [
-            "Interface mobile standard : simulation disponible, fixture locale chargée seulement en repli, carte Leaflet limitée au plan.",
+            "Interface mobile standard : recherche vocale dans la barre, fonds OSM/IGN près de la carte, simulation locale à la demande.",
+            "Guide pas à pas : départ GPS explicitement ajouté au trajet, méthode de départ manuel et permissions expliquées.",
             "Recherche IGN simulée et nom hostile affiché sans injection HTML.",
             "Réponse OSRM piéton simulée : géométrie, consigne, distance et durée visibles; une seule requête.",
             "Géolocalisation Chromium : arrêt/redémarrage, recentrage et sélection comme départ vérifiés; un seul recalcul après le changement.",

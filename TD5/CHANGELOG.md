@@ -1,5 +1,17 @@
 # Changements TD5
 
+## Guide de démarrage pas à pas — 15 décembre 2026
+
+- Remplacement de l’aide trop brève par un guide repliable qui explique le choix de la destination, la différence entre afficher sa position GPS et l’ajouter comme départ, le départ manuel, le calcul et l’agrandissement de la carte.
+- Le message après refus GPS indique maintenant les réglages à vérifier et l’action à réessayer. Le guide est aussi contrôlé à l’ouverture sur téléphone et en cas de refus simulé.
+- Émulation Chromium réussie sur 320×568, 390×844 et 844×390. Pas d’essai physique de cette version sur S25.
+
+## Carte agrandie sur téléphone — 15 décembre 2026
+
+- Ajout d’un bouton dans la carte pour masquer temporairement la recherche et les panneaux, agrandir le plan à environ 88 % de la hauteur visible, puis revenir à la disposition précédente. Échap permet aussi de quitter ce mode.
+- Le redimensionnement est pris en charge par Leaflet et MapLibre; le test confirme que le tracé reste visible et que l’agrandissement ne recalcule pas l’itinéraire.
+- Playwright Chromium vérifie 320×568, 390×844 et 844×390, puis le cycle d’agrandissement/réduction avec Leaflet et MapLibre. Émulation uniquement, sans validation physique sur S25.
+
 ## Simplification mobile et état de publication — 15 décembre 2026
 
 - L’écran de navigation donne la priorité à la recherche, à la carte et aux commandes GPS; l’aide est compacte, les options GPS secondaires et les détails de route sont repliés ou masqués tant qu’ils ne sont pas utiles.
@@ -71,3 +83,19 @@
 - Diagnostics enrichis : âge GPS, disponibilité des API, reconnaissance vocale, services et état courant; logs bornés et expurgés.
 - Couverture Playwright étendue aux corrections et aux nouveaux cas.
 - Étude de faisabilité des modèles de monuments 3D ajoutée à `docs/SOURCES.md`; aucun asset de licence incertaine n’est intégré.
+
+## Recherche mobile et catalogue 3D local — 15 décembre 2026
+
+- Bouton microphone SVG placé à côté du champ de recherche; la transcription reconnue s’affiche dans le champ et le statut avant le choix manuel d’un résultat IGN. Les traces ne contiennent toujours pas le texte de la transcription.
+- Sélecteur de fond rapproché de la carte. Sur les téléphones en mode Leaflet, seul le plan est sélectionnable et la limite est expliquée.
+- Ajout des modèles CC0 Colisée, pyramide stylisée et Tour de Pise au catalogue local, en plus de la Tour Eiffel. Les GLB ne sont chargés qu’au choix du modèle; la recherche reste limitée au catalogue.
+- Disposition compacte pour les écrans tactiles en paysage court : recherche et commandes GPS à gauche, carte à droite.
+- Tests ciblés vocaux, monument, essentiel et responsive passés après corrections de leurs assertions et de la mise en page. Les changements sont locaux et ne sont pas publiés.
+
+## Sélecteur de carte et commande vocale sur mobile — 15 décembre 2026
+
+- Le microphone reste dans la barre de recherche, entre le champ et le bouton « Rechercher », avec une cible tactile d’au moins 44 px.
+- En mode Leaflet, le menu posé sur la carte propose Plan OSM, Satellite IGN et Relief IGN. Le relief IGN est la couche `ELEVATION.SLOPES`, dont les métadonnées officielles la nomment « Relief du terrain (MNT BD ALTI®) ».
+- Le menu est à droite des boutons de zoom, y compris à 320×568 et en paysage 844×390. Les fonds IGN sont signalés comme disponibles en France métropolitaine; le Plan OSM reste visible sous le relief.
+- Une unique géométrie d’itinéraire est conservée pendant le changement de fond; aucun nouveau calcul de route n’est demandé.
+- Sources et requêtes réelles sont documentées dans `docs/SOURCES.md` et `docs/COMMANDES.md`. Cette amélioration est locale; aucune publication n’a été faite.

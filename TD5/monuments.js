@@ -8,6 +8,35 @@ const catalogue = [{
     lng: 2.29424,
     clefs: ["tour eiffel", "eiffel tower", "la tour eiffel"],
     fichier: "./assets/eiffel-tower-light.glb",
+    taille: "1,59 Mo",
+    source: "https://grab3d.com/models/buildings/eiffel-tower/",
+}, {
+    nom: "Colisée",
+    lieu: "Rome, Italie",
+    lat: 41.8902,
+    lng: 12.4922,
+    clefs: ["colisee", "colosseum", "colosseo", "colisee rome", "colosseum rome"],
+    fichier: "./assets/colosseum-light.glb",
+    taille: "1,56 Mo",
+    source: "https://grab3d.com/models/buildings/colosseum/",
+}, {
+    nom: "Pyramide de Gizeh",
+    lieu: "Gizeh, Égypte",
+    lat: 29.97915,
+    lng: 31.13422,
+    clefs: ["pyramide", "pyramide de gizeh", "pyramides de gizeh", "grande pyramide", "great pyramid", "khufu", "cheops"],
+    fichier: "./assets/egyptian-pyramid.glb",
+    taille: "977 Ko",
+    source: "https://grab3d.com/models/buildings/egyptian-pyramid/",
+}, {
+    nom: "Tour de Pise",
+    lieu: "Pise, Italie",
+    lat: 43.72306,
+    lng: 10.39639,
+    clefs: ["tour de pise", "leaning tower of pisa", "pisa", "pise"],
+    fichier: "./assets/leaning-tower-of-pisa-light.glb",
+    taille: "1,66 Mo",
+    source: "https://grab3d.com/models/buildings/leaning-tower-of-pisa/",
 }];
 const BABYLON_JS = "https://cdn.jsdelivr.net/npm/babylonjs@8.32.0/babylon.js";
 const BABYLON_GLTF = "https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.32.0/babylonjs.loaders.min.js";
@@ -16,11 +45,13 @@ let generation = 0;
 let moteur = null;
 let scene = null;
 let conteneur = null;
+let fichierConteneur = null;
 let camera = null;
 let boucle = null;
 let boucleActive = false;
 let modeleAffiche = false;
 let carteMonument = null;
+let selectionCourante = catalogue[0];
 
 function normaliser(texte) {
     return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-FR").trim();
@@ -52,16 +83,15 @@ function preparerLienItineraire(monument) {
 }
 
 async function initialiserCarteMonument() {
-    const monument = catalogue[0];
-    const point = { lat: monument.lat, lng: monument.lng, role: "destination", nom: monument.nom };
-    preparerLienItineraire(monument);
     try {
         carteMonument = await creerCarte({
             element: $("carte-monument"),
-            centre: point,
+            centre: { lat: selectionCourante.lat, lng: selectionCourante.lng },
             journaliser: (categorie, niveau, message) => console[niveau](`[${categorie}] ${message}`),
             onSelection: () => {},
         });
+        const point = { lat: selectionCourante.lat, lng: selectionCourante.lng, role: "destination", nom: selectionCourante.nom };
+        preparerLienItineraire(selectionCourante);
         carteMonument.setPoints([point]);
         carteMonument.setView(point, 16);
         if (new URLSearchParams(location.search).get("test") === "1") {
@@ -70,8 +100,8 @@ async function initialiserCarteMonument() {
         const estLeaflet = carteMonument.moteur.startsWith("Leaflet");
         $("choix-vue-monument").hidden = estLeaflet;
         $("statut-carte-monument").textContent = estLeaflet
-            ? "Carte 2D · plan Leaflet uniquement."
-            : "Tour Eiffel localisée. Satellite, hybride et plan incliné sont expérimentaux; des tuiles IGN peuvent manquer.";
+            ? `Carte 2D · repère indicatif de ${selectionCourante.nom}.`
+            : `Repère indicatif de ${selectionCourante.nom}. Satellite, hybride et plan incliné sont expérimentaux; des tuiles IGN peuvent manquer.`;
     } catch {
         $("choix-vue-monument").hidden = true;
         $("statut-carte-monument").textContent = "Carte indisponible. Le prototype 3D reste utilisable.";
@@ -105,6 +135,7 @@ function libererScene() {
     libererModele();
     conteneur?.dispose();
     conteneur = null;
+    fichierConteneur = null;
     scene?.dispose();
     scene = null;
     moteur?.dispose();
@@ -142,6 +173,11 @@ function inclureLimites(limites, point) {
 async function afficherModele(monument) {
     const maGeneration = ++generation;
     libererModele();
+    if (conteneur && fichierConteneur !== monument.fichier) {
+        conteneur.dispose();
+        conteneur = null;
+        fichierConteneur = null;
+    }
     boutons(false);
     etatScene("Chargement du modèle 3D…");
     try {
@@ -156,6 +192,7 @@ async function afficherModele(monument) {
                 return;
             }
             conteneur = asset;
+            fichierConteneur = monument.fichier;
         }
         conteneur.addAllToScene();
         modeleAffiche = true;
@@ -187,6 +224,26 @@ async function afficherModele(monument) {
     }
 }
 
+function selectionnerMonument(monument) {
+    selectionCourante = monument;
+    const point = { lat: monument.lat, lng: monument.lng, role: "destination", nom: monument.nom };
+    preparerLienItineraire(monument);
+    carteMonument?.setPoints([point]);
+    carteMonument?.setView(point, 16);
+    $("statut-carte-monument").textContent = carteMonument?.moteur.startsWith("Leaflet")
+        ? `Carte 2D · repère indicatif de ${monument.nom}.`
+        : `Repère indicatif de ${monument.nom}; le modèle 3D n’est pas géoréférencé.`;
+    $("titre-carte-monument").textContent = `Localisation de ${monument.nom}`;
+    $("description-carte-monument").textContent = `Repère indicatif à ${monument.lieu}. Le modèle 3D reste stylisé et n’est pas géoréférencé.`;
+    $("titre-modele").textContent = `Aperçu 3D · ${monument.nom}`;
+    $("monument-3d").setAttribute("aria-label", `Modèle 3D interactif : ${monument.nom}`);
+    $("limite-modele").textContent = `Modèle stylisé sous licence CC0 1.0, présenté à titre illustratif. Il ne s’agit pas d’une reproduction géographique exacte. Fichier ${monument.taille}.`;
+    $("source-modele").href = monument.source;
+    $("source-modele").textContent = `Fiche Grab3D · ${monument.nom}`;
+    message(`Modèle sélectionné : ${monument.nom}. Chargement du fichier local…`);
+    afficherModele(monument);
+}
+
 function afficherResultats(texte) {
     const requete = normaliser(texte);
     const resultats = catalogue.filter(monument => monument.clefs.some(cle => cle.includes(requete) || requete.includes(cle)));
@@ -197,11 +254,8 @@ function afficherResultats(texte) {
         const item = document.createElement("li");
         const bouton = document.createElement("button");
         bouton.type = "button";
-        bouton.textContent = `${monument.nom} · ${monument.lieu}`;
-        bouton.addEventListener("click", () => {
-            message("Monument sélectionné dans le catalogue local.");
-            afficherModele(monument);
-        });
+        bouton.textContent = `${monument.nom} · ${monument.lieu} · ${monument.taille}`;
+        bouton.addEventListener("click", () => selectionnerMonument(monument));
         item.append(bouton);
         liste.append(item);
     }
@@ -210,10 +264,10 @@ function afficherResultats(texte) {
         libererModele();
         boutons(false);
         etatScene("Aucun modèle correspondant dans le catalogue pilote.");
-        message("Aucun modèle correspondant dans le catalogue local (Tour Eiffel uniquement).");
+        message("Aucun modèle correspondant dans le catalogue local. Essayez Tour Eiffel, Colisée, Pyramide de Gizeh ou Tour de Pise.");
         return;
     }
-    message(`${resultats.length} modèle dans le catalogue local. Sélectionnez un résultat.`);
+    message(`${resultats.length} modèle(s) du catalogue local trouvé(s). Sélectionnez un résultat.`);
 }
 
 $("recherche-monument").addEventListener("submit", event => {

@@ -99,3 +99,30 @@ La version locale conserve la recherche IGN, le GPS et sa précision, le calcul 
 Un calcul public routed-foot à trois jalons UNPI 06 Nice → Jardin Albert 1er → Musée de la Photographie Charles Nègre a répondu `Ok` en profil piéton : 1 700,8 m, durée estimée 1 366,4 s, 23 consignes, 115 sommets. Dans Chromium, l’ajout de Jardin a déclenché le recalcul; toute la route tient dans le cadre initial. Après zoom, le tracé reste dessiné et la géométrie reste chargée, mais seule la partie située dans le viewport est visible. Les deux captures et la distinction entre réponses réelles et requêtes simulées sont dans `docs/preuves/TD5-20261213-CARTOGRAPHIE-IMAGES.txt`. Ce contrôle est un test de navigateur de bureau, pas un essai smartphone.
 
 Le travail reste local, limité à TD5, sans commit ni push. Les essais physiques GPS, boussole, caméra arrière, orientation paysage et audio demeurent à effectuer sur téléphone. L’archive 14 de cette campagne conserve l’ID Drive `1yommHq_rGQapE7PCQujOuI3lrXXRtCF8`; son contenu est actualisé après la dernière preuve. Le reçu de taille et d’empreinte reste externe au ZIP dans `logs/raw/drive-archive14-route-etape-final.json`.
+
+## Confort de recherche et catalogue 3D — 15 décembre 2026
+
+Les changements locaux ajoutent trois GLB CC0 au prototype indépendant (Colisée, pyramide égyptienne stylisée et Tour de Pise), placent le microphone dans la barre de recherche avec transcription visible et rapprochent le choix du fond de carte de la carte. Les fichiers totalisent 4 200 180 octets supplémentaires; chaque modèle se charge uniquement après sélection. La disposition paysage courte garde les actions GPS principales visibles à côté de la carte.
+
+Validations ciblées : `test:voix` passe avec transcription simulée, sélection manuelle de résultat, callback vocal obsolète ignoré et zéro erreur JS; `test:monument-cible` passe après corrections du test, les trois nouveaux GLB chargent et seul un rendu reste actif; `test:essentiel` passe avec 19/19 tests Node et parcours navigateur; `responsive-visuel.mjs` passe en 320×568, 390×844 et 844×390. Aucun test physique de cette version locale, commit, push ni nouvelle archive Drive n’a été réalisé. Les fichiers du site GitHub Pages n’incluent donc pas ces changements.
+
+Limites : catalogue de quatre modèles, pas de recherche mondiale; la pyramide est générique et tous les modèles restent illustratifs, non géoréférencés. La compatibilité vocale dépend du navigateur et les scénarios automatisés simulent la reconnaissance.
+
+## Fonds de carte et ergonomie mobile — 15 décembre 2026
+
+Le menu Leaflet mobile propose désormais Plan OSM, Satellite IGN et Relief IGN. Il est superposé en haut de la carte, à droite des boutons de zoom. Avec MapLibre mobile, il se déplace à gauche pour ne pas bloquer le zoom qui se trouve à droite. Le microphone se trouve entre le champ de recherche et son bouton d’envoi. Les couches IGN sont nommées d’après leurs métadonnées WMTS et signalées comme couvrant la France métropolitaine.
+
+Vérifications locales : métadonnées WMTS et deux tuiles à Nice en HTTP 200; `test:essentiel` 19/19; stabilisation MapLibre cinq modes; responsive 320×568, 390×844 et 844×390. Les tuiles WMTS sont simulées dans les recettes navigateur. Aucun test physique S25, commit, push ou mise à jour Pages. Les échecs de test et corrections sont consignés dans `VALIDATION.md`, `docs/COMMANDES.md` et `docs/JOURNAL.md`.
+
+## Carte agrandissable — 15 décembre 2026
+
+Un bouton superposé sur le plan permet de masquer l’en-tête, la recherche et les panneaux, afin d’utiliser environ 88 % de la hauteur visible pour la carte. « Réduire » ou Échap rétablit la disposition. Leaflet et MapLibre reçoivent chacun leur commande de redimensionnement.
+
+Tests Chromium réussis : trois formats responsive Leaflet avec retour exact à la hauteur initiale et parcours MapLibre conservant le tracé sans nouvelle requête OSRM. Voir les sorties dans `docs/COMMANDES.md`. Les tuiles ne sont pas validées physiquement sur le S25. Les changements restent locaux à TD5, sans publication.
+
+
+## Guide de prise en main — 15 décembre 2026
+
+L’en-tête contient désormais un guide repliable en étapes simples. Il clarifie le point de confusion principal : « Ma position » affiche et suit le GPS, mais le départ doit ensuite être ajouté depuis « Options GPS » avec « Utiliser ma position comme départ ». Il explique aussi comment sélectionner manuellement un départ, choisir une destination, lancer le calcul, agrandir le plan et traiter un refus GPS.
+
+`node .\TD5\tests\lancer.mjs --essentiel` et `node .\TD5\tests\responsive-visuel.mjs` passent en Chromium. Le guide est visible dans les formats 320×568, 390×844 et 844×390. Le parcours général `node .\TD5\tests\lancer.mjs` s’arrête à son scénario caméra parce que le bouton caméra est désactivé dans Playwright; les contrôles du guide et du refus GPS ont été franchis. Aucun essai physique de cette version sur S25, commit, push ou publication.

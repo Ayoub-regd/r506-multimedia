@@ -69,11 +69,17 @@ export default async function verifierAvance(browser, base) {
         const page = await contexte.newPage();
         page.on("pageerror", erreur => erreurs.push(erreur.message));
         await page.goto(base, { waitUntil:"domcontentloaded" });
-        await page.waitForFunction(() => document.querySelector("#choix-vue-carte").hidden
+        await page.waitForFunction(() => !document.querySelector("#choix-vue-carte").hidden
             && !document.querySelector("#note-vues-carte").hidden);
         await page.locator("#options-avancees > summary").click();
-        assert.equal(await page.locator("#choix-vue-carte").isVisible(),false,
-            "Leaflet ne doit pas montrer les fonds de carte indisponibles.");
+        assert.equal(await page.locator("#vue-carte").isVisible(),true,
+            "Le fond de carte est visible près de la carte même avec Leaflet.");
+        assert.equal(await page.locator('#vue-carte option[value="satellite"]').isDisabled(),false,
+            "Le satellite IGN est disponible avec Leaflet.");
+        assert.equal(await page.locator('#vue-carte option[value="relief"]').isDisabled(),false,
+            "La couche de relief IGN est disponible avec Leaflet.");
+        assert.equal(await page.locator('#vue-carte option[value="hybride"]').count(),0,
+            "Les modes avancés absents de Leaflet sont masqués.");
         await page.locator("#annonces-vocales").waitFor();
         await page.locator("#demarrer").click();
         const premierHorodatage = Date.now() - 15000;
@@ -197,20 +203,18 @@ export default async function verifierAvance(browser, base) {
         monumentUrl.searchParams.set("carte","leaflet");
         await page.goto(monumentUrl.href,{waitUntil:"domcontentloaded"});
         await page.waitForFunction(() => document.querySelector("#choix-vue-monument").hidden);
-        assert.match(await page.locator("#titre-carte-monument + p").textContent(),/Repère fixe du prototype/,
+        assert.match(await page.locator("#description-carte-monument").textContent(),/Repère indicatif/,
             "La localisation ne doit pas être attribuée à un géocodage IGN inexistant.");
         await page.locator("#requete").fill("Colisée");
         await page.locator("#recherche-monument button").click();
-        assert.match(await page.locator("#statut").textContent(),/Aucun modèle correspondant dans le catalogue local.*Tour Eiffel uniquement/,
-            "Le prototype doit expliciter que son catalogue local est limité à la Tour Eiffel.");
-        await page.locator("#requete").fill("Tour Eiffel");
-        await page.locator("#recherche-monument button").click();
-        await page.getByRole("button",{name:/Tour Eiffel · Paris/}).click();
+        assert.equal(await page.locator("#resultats button").count(),1,
+            "Le catalogue local présente le Colisée parmi les monuments disponibles.");
+        await page.getByRole("button",{name:/Colisée · Rome/}).click();
         await page.waitForFunction(() => document.querySelector("#etat-scene").textContent.includes("Modèle chargé"),null,{timeout:30000});
         await page.locator("#zoom-plus").click();
         await page.locator("#tourner-gauche").click();
         assert.equal(await page.locator("#zoom-plus").isEnabled(),true);
-        resultats.push("Prototype monument : recherche bornée à la Tour Eiffel; GLB local chargé par Babylon.js 8.32.0, contrôles zoom/rotation disponibles.");
+        resultats.push("Prototype monument : quatre monuments recherchables; GLB du Colisée chargé par Babylon.js 8.32.0, contrôles zoom/rotation disponibles.");
         await page.close();
     } finally { await monument.close(); }
 
