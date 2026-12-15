@@ -664,3 +664,17 @@ Les sorties séparées des deux dernières recettes capturées sont dans `logs/r
 **Résultat incomplet du parcours général.** `node .\TD5\tests\lancer.mjs` a franchi les assertions du guide et de l’erreur GPS, puis échoué en code `1` dans la vérification caméra parce que `#ouvrir-ar` était désactivé par l’environnement Playwright. Le refus et le statut GPS sont simulés; ce parcours ne prouve pas l’accès caméra physique. L’exécution finale et les corrections des attentes obsolètes se trouvent dans `logs/raw/ux-guide-demarrage-parcours-final.*` et `docs/COMMANDES.md`.
 
 **Publication.** Changements locaux à TD5 uniquement. Aucun commit, push, transfert Drive ou déploiement Pages.
+
+## Publication du site et vérification mobile — 15 décembre 2026
+
+**Objectif.** Mettre à jour `origin/main` avec le travail TD5 accumulé, sans toucher à la racine ni aux TD1–TD4, puis vérifier que Pages sert réellement la version poussée.
+
+**Préparation.** `git fetch origin` a réussi et `main` était synchronisée avec `origin/main` au commit `bb06e23074f68f765bfffa312f3a7ca895612aa2`. Le diff indexé ne contenait que TD5. Les fichiers `.codex-attachments`, les logs bruts ignorés et les captures répétées n’ont pas été ajoutés. Les trois modèles GLB supplémentaires disposent de fichiers de licence CC0. Un premier `git diff --cached --check` a renvoyé `2` sur les fins de ligne CRLF de ces licences; elles ont été normalisées, puis le contrôle a terminé en code `0`.
+
+**Commit et push.** La commande exacte était `git commit -m "TD5 : améliorer la navigation mobile et enrichir les monuments 3D"`, code `0`. Résultat `6fadcd8e4e5e5078fb71af36588c6295afc008a6`. `git push origin main` a terminé en code `0` avec `bb06e23..6fadcd8 main -> main`. `git ls-remote origin refs/heads/main` a retourné le même SHA.
+
+**Déploiement.** Le workflow Pages du SHA publié est terminé avec conclusion `success`. Une première lecture HTTP 200 faite pendant le workflow renvoyait encore l’ancien HTML de 9 163 octets, sans le nouveau libellé du guide. Après la fin du déploiement et une nouvelle lecture anti-cache, l’HTML faisait 11 344 octets et correspondait au fichier local. Les empreintes de six ressources textuelles et des quatre modèles GLB sont identiques; détails dans `docs/COMMANDES.md`. Cette différence initiale était un délai de propagation, pas une preuve de réussite par le seul code HTTP 200.
+
+**Contrôle public.** Un parcours Playwright Chromium simulant un téléphone 390×844 a ouvert le site, déroulé le guide, vérifié l’instruction de départ GPS, contrôlé la visibilité du microphone et du choix cartographique, puis agrandi et réduit la carte. Sortie observée `HTTP 200`, toutes les assertions réussies, zéro erreur JavaScript, code `0`. Cela ne teste pas le S25 physique. Les essais physiques du GPS, de la caméra, des capteurs et de la reconnaissance vocale restent nécessaires.
+
+**Réserve connue.** La recette générale locale reste arrêtée au scénario caméra parce que `#ouvrir-ar` est désactivé dans ce contexte Playwright. La recette essentielle et la responsive ont réussi, mais le contrôle public ci-dessus n’a pas prétendu valider caméra ou capteurs. Aucun fichier hors TD5 n’a été commité.

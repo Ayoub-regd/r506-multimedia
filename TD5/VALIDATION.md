@@ -392,3 +392,15 @@ Le problème observé est concret : « Ma position » lance le suivi et affiche 
 **Limite de la recette générale.** `node .\TD5\tests\lancer.mjs` termine en code `1` pendant son scénario distinct de caméra, car le bouton `#ouvrir-ar` est désactivé dans ce contexte Playwright. Les assertions précédentes du guide, du refus GPS et du statut GPS sont franchies. Cela ne constitue pas un essai physique de la caméra. Sortie finale dans `logs/raw/ux-guide-demarrage-parcours-final.*`; plusieurs attentes anciennes de ce parcours ont été alignées sur les libellés actuels avant d’atteindre ce blocage.
 
 Aucun test physique S25, commit, push ni déploiement n’a été réalisé. Les changements restent locaux à TD5.
+
+## Publication GitHub Pages — 15 décembre 2026
+
+Le code applicatif et les preuves retenues ont été poussés sur `origin/main` sous le commit `6fadcd8e4e5e5078fb71af36588c6295afc008a6` (« TD5 : améliorer la navigation mobile et enrichir les monuments 3D »). Le workflow `pages build and deployment` associé a terminé avec `success` : https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49658759820. La page publique est https://ayoub-regd.github.io/r506-multimedia/TD5/.
+
+Après la fin du workflow, `index.html`, `navigator.css`, `app.js`, `carte.mjs`, `monuments.html`, `monuments.js` et les quatre modèles GLB ont répondu HTTP 200. Leur contenu a été comparé aux fichiers locaux normalisés pour les textes et octet par octet pour les GLB. Les dix comparaisons concordent. Les empreintes des fichiers texte et des modèles sont consignées dans `docs/COMMANDES.md`.
+
+**Contrôle public mobile.** Playwright Chromium, viewport 390×844, a ouvert la page publique et vérifié le guide, l’explication de l’ajout du départ GPS, la visibilité du microphone et du menu cartographique, puis l’agrandissement et la réduction de la carte. Résultat observé : HTTP 200, toutes assertions réussies, zéro erreur JavaScript. Il s’agit d’une émulation mobile et non d’un test physique du S25.
+
+**Réserve de tests.** La recette essentielle et la recette responsive locales avaient terminé en code `0`. La recette générale `node .\TD5\tests\lancer.mjs` s’était arrêtée en code `1` au scénario caméra, car `#ouvrir-ar` était désactivé dans ce contexte Playwright. Cela ne démontre pas une panne sur téléphone. Le contrôle public ci-dessus ne teste ni caméra, ni capteur, ni microphone matériel.
+
+Le dépôt contient le commit applicatif ci-dessus. Les fichiers de pièces jointes Codex et les captures responsive redondantes non retenues sont restés hors indexation.

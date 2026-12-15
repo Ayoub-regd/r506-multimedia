@@ -647,3 +647,33 @@ Logs complets : `logs/raw/ux-carte-agrandie-responsive-final.stdout.log`, `ux-ca
 Logs stdout/stderr : `logs/raw/ux-guide-demarrage-essentiel-final.*`, `ux-guide-demarrage-responsive-final.*`, `ux-guide-demarrage-parcours-final.*`. Les captures responsive finales portent le suffixe `20261215215449`.
 
 **Échecs corrigés durant la recette générale.** Le test appelait `assert.match` sur son assertion personnalisée, qui ne la prend pas en charge; remplacé par `includes`. Une assertion attendait « Arrivée probable » alors que l’itinéraire simulé s’arrêtait à 63 m de la destination et que l’application signalait correctement l’absence de segment piéton vérifié. Deux libellés d’état GPS obsolètes ont été remplacés par les textes actuels. Le test caméra a aussi été préparé en ouvrant « Options » et en activant explicitement la boussole avant de demander la caméra. L’exécution finale demeure bloquée car le bouton caméra est désactivé dans le contexte Playwright. Tentatives et sorties conservées sous `logs/raw/ux-guide-demarrage-parcours*`.
+
+## Publication GitHub Pages — 15 décembre 2026
+
+| Commande ou contrôle | Entrée et stdout observés | stderr | Code |
+|---|---|---|---:|
+| `git fetch origin` | `origin/main` était à `bb06e23074f68f765bfffa312f3a7ca895612aa2`, comme `HEAD`, avant publication. | Vide | 0 |
+| `git diff --cached --check` | Premier contrôle code `2` à cause des fins de ligne CRLF des trois licences nouvellement ajoutées. Licences normalisées en UTF-8/LF, contrôle suivant sans sortie. | Les lignes CRLF ont été signalées avant correction | 0 après correction |
+| `git commit -m "TD5 : améliorer la navigation mobile et enrichir les monuments 3D"` | `6fadcd8 TD5 : améliorer la navigation mobile et enrichir les monuments 3D`; 32 fichiers TD5, 937 insertions et 158 suppressions. | Vide | 0 |
+| `git push origin main` | `bb06e23..6fadcd8 main -> main`. | Vide | 0 |
+| `git ls-remote origin refs/heads/main` | `6fadcd8e4e5e5078fb71af36588c6295afc008a6 refs/heads/main`. | Vide | 0 |
+| `Invoke-RestMethod https://api.github.com/repos/Ayoub-regd/r506-multimedia/actions/runs?per_page=4` | Workflow `pages build and deployment`, SHA `6fadcd8e4e5e5078fb71af36588c6295afc008a6`, statut final `completed`, conclusion `success`. Premier contrôle pendant `in_progress`; le HTML HTTP 200 initial était encore ancien. Après propagation, le contenu a été comparé à nouveau. | Vide | 0 |
+| `Invoke-WebRequest https://ayoub-regd.github.io/r506-multimedia/TD5/?v=6fadcd8` | Première réponse HTTP 200, 9 163 octets, sans le nouveau guide. C’était une réponse antérieure à la fin du déploiement. Nouvelle lecture après succès du workflow : HTML local et servi identiques, 11 344 octets, guide et microphone présents. | Vide | 0 |
+| Playwright Chromium public, viewport 390×844, guide, microphone, menu de carte, agrandissement puis réduction | `[PUBLIC-MOBILE] HTTP 200, 390x844, guide/étapes GPS, recherche vocale, sélecteur de carte et agrandissement/réduction OK; JS errors=0.` | Vide | 0 |
+
+**Comparaison des ressources publiées.** La commande `HttpClient` télécharge les ressources de la page avec une valeur anti-cache unique, normalise les fins de ligne pour les textes et compare les octets pour les modèles. Chaque URL ci-dessous a répondu HTTP 200 et le contenu local correspondait au contenu servi.
+
+| Ressource | Taille en octets | SHA-256 normalisé/local |
+|---|---:|---|
+| `index.html` | 11 344 | `feff91a578cd9b69e54b8f2f0aca593246b130dd2b006e0aa583f83e564e8ef5` |
+| `navigator.css` | 14 341 | `6ded13192cbe7068e490c20bf1fa912476c6c4df182364169fd665e558c3def6` |
+| `app.js` | 56 437 | `a91c7816c17c2031b8f2db9ef74cef6457664a68d01c50c0c71ede5babfd3d4d` |
+| `carte.mjs` | 20 258 | `514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237` |
+| `monuments.html` | 3 933 | `326485b8a258e2801a2522200b1eac2827b2c7dc4335aa486c81ce62ddb7dedc` |
+| `monuments.js` | 13 613 | `5da503454ed71ca77880a2442ec657c3403d1bbc9110bc953d06854c28f4b45c` |
+| `assets/eiffel-tower-light.glb` | 1 593 236 | `cee63bda7eec9a00e98fe00897c250491416522f8358e6919dfcd5f9fc8591f3` |
+| `assets/colosseum-light.glb` | 1 564 772 | `0382096c258422778c4e81ac1075722622a33f74c098d071493a2c48b995e95f` |
+| `assets/egyptian-pyramid.glb` | 976 904 | `6cd1a948227977b237d72bf299d5712c34ad09334176ad143cb5475233d7d1f4` |
+| `assets/leaning-tower-of-pisa-light.glb` | 1 658 504 | `6d28ef13488734f13791125efd8968062f1cb8042083ab8c14a071cb778ac31f` |
+
+Les sorties réelles ont été observées dans la console de la session de publication; aucun journal brut n’a été ajouté au dépôt. L’état final de Git est contrôlé après l’ajout de cette entrée.

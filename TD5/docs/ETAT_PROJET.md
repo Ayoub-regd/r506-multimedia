@@ -126,3 +126,10 @@ Tests Chromium réussis : trois formats responsive Leaflet avec retour exact à 
 L’en-tête contient désormais un guide repliable en étapes simples. Il clarifie le point de confusion principal : « Ma position » affiche et suit le GPS, mais le départ doit ensuite être ajouté depuis « Options GPS » avec « Utiliser ma position comme départ ». Il explique aussi comment sélectionner manuellement un départ, choisir une destination, lancer le calcul, agrandir le plan et traiter un refus GPS.
 
 `node .\TD5\tests\lancer.mjs --essentiel` et `node .\TD5\tests\responsive-visuel.mjs` passent en Chromium. Le guide est visible dans les formats 320×568, 390×844 et 844×390. Le parcours général `node .\TD5\tests\lancer.mjs` s’arrête à son scénario caméra parce que le bouton caméra est désactivé dans Playwright; les contrôles du guide et du refus GPS ont été franchis. Aucun essai physique de cette version sur S25, commit, push ou publication.
+## État de publication — 15 décembre 2026
+
+Les modifications applicatives sont sur `origin/main` au commit `6fadcd8e4e5e5078fb71af36588c6295afc008a6`. GitHub Actions a terminé `pages build and deployment` avec succès. La page mise à jour est accessible à https://ayoub-regd.github.io/r506-multimedia/TD5/.
+
+Une vérification anti-cache a confirmé HTTP 200 et l’identité des fichiers HTML, CSS, JavaScript et des quatre modèles GLB servis avec la version locale. Le site public a aussi passé un contrôle Playwright Chromium simulé au format mobile 390×844, sans erreur JavaScript. Ce test n’est pas un essai sur téléphone.
+
+À vérifier encore physiquement sur le Galaxy S25 : autorisation et précision GPS, capteur d’orientation, caméra arrière, libération du flux après fermeture, et reconnaissance vocale. La recette générale Playwright est documentée avec son blocage de bouton caméra; elle ne doit pas être présentée comme une réussite complète. Les détails et empreintes sont dans `VALIDATION.md` et `docs/COMMANDES.md`.
