@@ -1,5 +1,22 @@
 # Validation — AR Navigator TD5
 
+## Publication GitHub Pages vérifiée — 15 décembre 2026
+
+Commit applicatif publié : `634b1f946b88011131f66a8a91f003224c35dac1` (`TD5 : adapter l’interface mobile et sécuriser la carte`). Le workflow [Pages run 49519168600](https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49519168600) a terminé `completed/success`, code `0`.
+
+Le HTML, le CSS et les modules chargés par l’application ont été comparés octet par octet entre le commit brut et GitHub Pages, cache désactivé. Les quatre réponses étaient HTTP 200 :
+
+| Fichier | Octets | SHA-256 | Égal au commit |
+|---|---:|---|---|
+| `TD5/index.html` | 8 638 | `87d59a50ef934a964932f9c53205402ab8a45714270dd8091609773c3e9068fc` | oui |
+| `TD5/navigator.css` | 8 746 | `eb6b2917a3a86daa9d81e3cbdeaaa68fdc9f6c49a3fb7ff0552d0b830a288d14` | oui |
+| `TD5/app.js` | 53 369 | `5bbfa5f31aa5eecb0e61e457b8521b25032799b7d94eef74899b61f4fdec4bb1` | oui |
+| `TD5/carte.mjs` | 18 044 | `1bb3ad60e352536f269340b00f7938f4ecca71c2fb8f7fb4b51735741c43f769` | oui |
+
+Commande du parcours public : `node .\TD5\tests\lancer.mjs https://ayoub-regd.github.io/r506-multimedia/TD5/ --essentiel`. Résultat code `0`, stderr vide, Chromium `159.0.8154.59`. Il vérifie l’interface simplifiée sur le site publié, la recherche IGN simulée et la sélection d’un résultat, le calcul piéton OSRM simulé, le suivi GPS simulé avec arrêt/redémarrage, puis la simulation et le retour au plan. Aucun trafic de test n’a été envoyé aux services IGN ou routed-foot. Reçus : `logs/raw/publication-pages-mobile-20261215.*` et `logs/raw/publication-assets-20261215.*`.
+
+La mise en page aux viewports 320×568, 390×844 et 844×390 a passé `node .\TD5\tests\responsive-visuel.mjs` localement avant publication; les tuiles de cette recette étaient des SVG fictifs. L’appareil physique, ses autorisations, les tuiles sur réseau mobile, le GPS matériel et les fonctions AR/boussole laissées désactivées ne sont pas déclarés testés.
+
 ## Stabilisation fonctionnelle et route à étapes — 13 décembre 2026
 
 Le périmètre final garde le calcul piéton OSRM/FOSSGIS, sa géométrie, la distance et la durée. L’ajout d’un point intermédiaire recalcule le trajet complet; le trait contrasté doit rester visible après zoom et changement de vue. La simulation simple est disponible et reprend la géométrie calculée, ou annonce clairement l’exemple local de Nice lorsqu’aucune route n’existe.

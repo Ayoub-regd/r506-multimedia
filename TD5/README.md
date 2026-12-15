@@ -2,7 +2,7 @@
 
 Application web pédagogique de navigation piétonne pour le BUT3 Informatique, R506. Le parcours principal regroupe la recherche IGN, la carte, le GPS et le calcul piéton OSRM/FOSSGIS. Le trajet affiche sa géométrie, sa distance et sa durée. Les points et les étapes n’apparaissent qu’après la préparation d’un trajet et restent repliés sous la carte. Sur les écrans tactiles et les connexions économes, l’application choisit le plan 2D Leaflet pour réduire les ressources cartographiques. MapLibre et ses fonds restent disponibles sur ordinateur. La boussole et la vue AR sont **en préparation** et désactivées dans l’interface après les problèmes observés sur téléphone. Les fichiers sources sont conservés, mais cette version ne demande pas l’accès à la caméra ou aux capteurs.
 
-**État de publication au 15 décembre 2026 :** la version simplifiée décrite ici est locale. GitHub Pages sert encore l’interface publiée antérieurement. Utilisez les captures et mesures locales de `VALIDATION.md` pour examiner cette révision. La page publique ne reflétera ces changements qu’après un commit et un push autorisés, puis une vérification des fichiers servis.
+**Publication vérifiée le 15 décembre 2026.** La version simplifiée décrite ici est publiée sur GitHub Pages après le commit `634b1f946b88011131f66a8a91f003224c35dac1`. Le workflow Pages a réussi, puis le HTML, le CSS et les modules JavaScript ont été comparés octet par octet aux fichiers du commit. Le parcours mobile essentiel sur l’URL publique passe dans Chromium. Cela ne remplace pas un essai sur téléphone réel.
 
 ## Lancement
 
@@ -75,7 +75,7 @@ Les anciens parcours avancés restent disponibles pour un travail ultérieur, ma
 
 ## Publication GitHub Pages
 
-L’URL publique est https://ayoub-regd.github.io/r506-multimedia/TD5/. Au 15 décembre 2026, elle ne sert pas encore la révision simplifiée décrite dans ce README. Après autorisation de publication, vérifier le HTML, la feuille CSS et les modules JavaScript servis, puis comparer leurs empreintes aux fichiers du commit. L’index et le README racine contiennent déjà les liens TD5.
+L’URL publique est https://ayoub-regd.github.io/r506-multimedia/TD5/. Publication confirmée pour le commit `634b1f946b88011131f66a8a91f003224c35dac1` par le workflow [GitHub Pages](https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49519168600). `index.html`, `navigator.css`, `app.js` et `carte.mjs` répondent HTTP 200 et leurs octets correspondent exactement aux fichiers du commit. Le parcours essentiel public passe en Chromium à 390×844; GPS, IGN et OSRM y sont simulés. L’index et le README racine, inchangés, contiennent les liens TD5.
 
 ## Documentation du TD5
 

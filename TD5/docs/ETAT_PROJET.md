@@ -1,8 +1,16 @@
 # État du projet
 
+## Publication vérifiée — 15 décembre 2026
+
+La version mobile simplifiée est publiée sur https://ayoub-regd.github.io/r506-multimedia/TD5/ depuis le commit applicatif `634b1f946b88011131f66a8a91f003224c35dac1`. Le workflow Pages `49519168600` a terminé avec la conclusion `success`. Le HTML, la feuille de style et les deux modules JavaScript demandés répondent HTTP 200 et sont identiques octet par octet aux fichiers de ce commit; les quatre SHA-256 sont consignés dans `VALIDATION.md` et `docs/COMMANDES.md`.
+
+Le parcours essentiel lancé directement contre l’URL publique a réussi dans Chromium 159.0.8154.59. À 390×844, il vérifie l’interface simplifiée, la recherche IGN simulée avec sélection, le calcul OSRM simulé, l’arrêt/redémarrage GPS simulé et la simulation d’itinéraire. Le responsive aux trois dimensions avait déjà passé localement avec tuiles fictives. Aucun smartphone réel n’a été utilisé; l’autorisation GPS physique, la qualité des tuiles mobiles et les fonctions désactivées de boussole/AR restent non vérifiées sur appareil.
+
+Le commit de suivi documentaire est distinct de celui qui a modifié l’application. Les changements publiés concernent uniquement TD5; les fichiers racine et TD1 à TD4 sont inchangés. `.codex-attachments` et les journaux bruts n’ont pas été inclus. FINAL11 n’a pas été reconstruite.
+
 ## Simplification ergonomique mobile — 15 décembre 2026
 
-Après le retour utilisateur sur l’interface téléphone, la version de travail locale réduit l’écran d’accueil : aide courte et repliée, recherche et carte prioritaires, options GPS secondaires, panneaux vides d’itinéraire masqués et consignes repliées. Sur écran tactile, petit écran ou connexion limitée, Leaflet en plan est le fond par défaut; MapLibre reste disponible sur ordinateur et par `?carte=maplibre`.
+Après le retour utilisateur sur l’interface téléphone, la version publiée réduit l’écran d’accueil : aide courte et repliée, recherche et carte prioritaires, options GPS secondaires, panneaux vides d’itinéraire masqués et consignes repliées. Sur écran tactile, petit écran ou connexion limitée, Leaflet en plan est le fond par défaut; MapLibre reste disponible sur ordinateur et par `?carte=maplibre`.
 
 La boussole et la réalité augmentée sont désactivées dans l’interface avec l’état « En préparation ». Leurs modules restent dans le dépôt, mais ne demandent ni caméra, ni capteur, ni chargement Babylon.js. GPS, recherche IGN, sélection de destination, calcul piéton FOSSGIS et géométrie de route restent disponibles. Les détails d’étapes ne prennent plus l’écran au démarrage.
 
@@ -10,13 +18,13 @@ Une comparaison de projets GitHub et de Leaflet Routing Machine n’a trouvé au
 
 Validation Playwright locale : 19 tests unitaires, parcours essentiel, transitions GPS/AR, trois formats (320×568, 390×844, 844×390) et régression MapLibre/quatre vues passent; sorties et limites dans `VALIDATION.md` et `docs/COMMANDES.md`. Les tuiles de la recette responsive sont fictives : ces mesures valident la mise en page, pas le chargement des fonds réels. Aucun smartphone physique n’a été testé.
 
-Contrôle du site publié : l’URL correcte répond HTTP 200 et charge `navigator.css` (HTTP 200), mais sert encore l’ancienne interface. En Chromium à 390×844, sa recherche commence à y=352 et la carte à y=835; le document mesure 2 501 px, et MapLibre est initialisé sur cet écran tactile. La version locale mesurée place la recherche à y=58 et la carte à y=113, choisit Leaflet et garde les actions visibles. Cette correction n’est pas encore publiée : aucun commit/push n’a été effectué.
+Le contrôle prépublication du 15 décembre avait trouvé l’ancienne interface sur Pages à 390×844 (recherche à y=352, carte à y=835) alors que la révision locale plaçait la recherche à y=58 et la carte à y=113. Ce constat est historique; la nouvelle version a depuis été publiée et contrôlée, comme indiqué au début de ce document.
 
 L’archive de transfert courante est l’archive 16, déposée dans le dossier Drive privé TD5 : https://drive.google.com/file/d/1GqYw3xtKGyotQUDK_sBvNz0AALoxBseh/view?usp=drivesdk. L’index Drive conserve sa taille et son SHA-256 hors de l’archive afin d’éviter une empreinte autoréférentielle. Les archives 14 et 15 restent disponibles comme historique.
 
 La version courante de cette archive est FINAL11. Elle contient 119 fichiers source, 119 empreintes de manifeste et 120 entrées ZIP. Après extraction, les 119 empreintes correspondaient. Le scan a examiné 53 fichiers texte sans entrée interdite ni correspondance aux motifs sensibles utilisés. Taille confirmée par Drive : 19 631 565 octets. SHA-256 : `d0b838df38fd3a7f2cb487adff1368a7de1fce5cff0ad4945190eb0c6e3ef1d5`. Les clarifications documentaires locales effectuées après sa création n’ont pas entraîné une reconstruction du ZIP.
 
-Recontrôle de publication du 15 décembre : la page répond `HTTP 200`, mais son HTML de `10921` octets conserve l’ancien guide et n’affiche pas le statut local « AR · en préparation ». Son SHA-256 est `9a36d1334cd24c3c5d0dd0440e5e247af531981165b9c6256932ac6248dcdaf4`. Le HTML local de `8638` octets a le SHA-256 `87d59a50ef934a964932f9c53205402ab8a45714270dd8091609773c3e9068fc`. Lors de cette première lecture, l’archive Drive faisait `19623140` octets avec le SHA-256 `af010d09067eb93f880b80c5002cd38d7e634f6c628814fba9cc088864dec35b`. Elle a ensuite été remplacée sous le même ID par les variantes intermédiaires FINAL8 et FINAL9, avant le paquet reconstruit après cette mise à jour documentaire. Les sorties locales sont dans `logs/raw/publication-state-20261215.*`. Le code n’a pas été modifié et les tests applicatifs n’ont pas été répétés.
+Recontrôle prépublication du 15 décembre : la page répondait `HTTP 200`, mais son HTML de `10921` octets conservait l’ancien guide et n’affichait pas le statut local « AR · en préparation ». Son SHA-256 était `9a36d1334cd24c3c5d0dd0440e5e247af531981165b9c6256932ac6248dcdaf4`. Le HTML local de `8638` octets avait le SHA-256 `87d59a50ef934a964932f9c53205402ab8a45714270dd8091609773c3e9068fc`. L’archive 16 a ensuite été vérifiée et conservée sans reconstruction supplémentaire.
 
 ## Stabilisation fonctionnelle et cartographie — 13 décembre 2026
 

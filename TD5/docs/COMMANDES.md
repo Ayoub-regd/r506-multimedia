@@ -436,3 +436,37 @@ Le code applicatif ayant été corrigé, un seul nouveau paquet final est constr
 | `google_drive_update_file` puis `google_drive_get_file_metadata({fileId:"1GqYw3xtKGyotQUDK_sBvNz0AALoxBseh"})` | L’archive a remplacé le fichier sous le même ID. Relecture actuelle confirme le titre `16 - TD5 - Stabilisation mobile - 15 decembre 2026 FINAL.zip`, type `application/zip`, taille `19631565` octets, MD5 `4eb5feee5b63423ad2fee141941778ed` et URL Drive inchangée. | Métadonnées Drive relues le 15 décembre. Le connecteur ne fournit pas de code de processus. |
 | `google_drive_fetch` sur l’index 00 et le contexte 17 | Les deux fichiers relus mentionnent FINAL11, 119 fichiers, 119 empreintes, 120 entrées ZIP, 53 fichiers texte, la taille et le SHA-256 ci-dessus. Le contexte contient aussi les limites physiques et le statut Pages non publié. | Lectures Drive réussies. Le connecteur ne fournit pas stdout de processus ni code de sortie. |
 | Clarification documentaire via `apply_patch`, puis `git diff --check` | Correction des références historiques de commit, du nombre de fichiers texte et des métadonnées FINAL11 dans README, VALIDATION, ETAT_PROJET, COMMANDES et JOURNAL. `git diff --check` n’a produit aucune sortie. | `git diff --check` code `0`. Aucune recette applicative relancée car aucun code n’a changé. Aucun nouvel ZIP construit pour ces corrections documentaires. |
+
+## Publication de la version mobile — 15 décembre 2026
+
+### Commit et périmètre
+
+| Commande | Entrée / stdout observé | stderr / code |
+|---|---|---|
+| `git ls-remote origin refs/heads/main` | Avant commit, la branche distante était `1670d024c3bf57ebf1872f53263d890d72987eab`. | stderr vide, code `0`. |
+| `git add -- TD5/AGENTS.md TD5/CHANGELOG.md TD5/README.md TD5/VALIDATION.md TD5/app.js TD5/carte.mjs TD5/index.html TD5/navigator.css TD5/docs/COMMANDES.md TD5/docs/ETAT_PROJET.md TD5/docs/JOURNAL.md TD5/tests/essentielle.mjs TD5/tests/responsive-visuel.mjs TD5/tests/stabilisation.mjs TD5/tests/transitions-ciblees.mjs TD5/tests/carte-securite.mjs TD5/docs/preuves/TD5-RESPONSIVE-320x568-20261214230619.png TD5/docs/preuves/TD5-RESPONSIVE-390x844-20261214230619.png TD5/docs/preuves/TD5-RESPONSIVE-844x390-20261214230619.png` | `git diff --cached --name-status` listait 19 chemins, tous sous `TD5/`. `git diff --cached --check` n’a produit aucune sortie; `OUT_OF_SCOPE_OR_FORBIDDEN=0`. Le scan de 16 fichiers texte a retourné `SENSITIVE_PATTERN_MATCHES=0`. `.codex-attachments`, les captures antérieures doublonnées et `logs/raw` sont restés hors index. | stderr vide, code `0`. |
+| `git commit -m "TD5 : adapter l’interface mobile et sécuriser la carte"` | Commit applicatif `634b1f946b88011131f66a8a91f003224c35dac1`; parent `1670d024c3bf57ebf1872f53263d890d72987eab`; 19 fichiers, 895 insertions et 266 suppressions. L’auteur utilise l’adresse GitHub noreply afin de ne pas publier l’adresse e-mail configurée localement. | code `0`. |
+| `git push origin main` | `1670d02..634b1f9 main -> main`. | stderr vide, code `0`. |
+
+### Déploiement et octets servis
+
+Le workflow Pages run `49519168600` a reçu le SHA `634b1f946b88011131f66a8a91f003224c35dac1`, statut `completed`, conclusion `success`. URL : https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49519168600.
+
+Commande du parcours : `node .\TD5\tests\lancer.mjs https://ayoub-regd.github.io/r506-multimedia/TD5/ --essentiel`. Sortie stdout, Chromium `159.0.8154.59` :
+
+```text
+[TEST] Navigateur chromium 159.0.8154.59.
+[TEST] Interface mobile standard : simulation disponible, fixture locale chargée seulement en repli, carte Leaflet limitée au plan.
+[TEST] Recherche IGN simulée et nom hostile affiché sans injection HTML.
+[TEST] Réponse OSRM piéton simulée : géométrie, consigne, distance et durée visibles; une seule requête.
+[TEST] Géolocalisation Chromium : arrêt/redémarrage, recentrage et sélection comme départ vérifiés; un seul recalcul après le changement.
+[TEST] Simulation sur la géométrie OSRM, restauration du plan et absence de redémarrage capteur vérifiées.
+```
+
+stderr vide, code `0`. Reçu brut : `logs/raw/publication-pages-mobile-20261215.stdout.txt`, `.stderr.txt` et `.exit.txt`.
+
+La vérification de contenu a utilisé Node.js `fetch` avec `cache: 'no-store'` pour comparer les réponses de `raw.githubusercontent.com/<commit>/TD5/<fichier>` et GitHub Pages. HTML, CSS, JS et MJS ont tous répondu HTTP 200; les octets et empreintes SHA-256 correspondaient : `index.html` 8 638 octets (`87d59a50ef934a964932f9c53205402ab8a45714270dd8091609773c3e9068fc`), `navigator.css` 8 746 octets (`eb6b2917a3a86daa9d81e3cbdeaaa68fdc9f6c49a3fb7ff0552d0b830a288d14`), `app.js` 53 369 octets (`5bbfa5f31aa5eecb0e61e457b8521b25032799b7d94eef74899b61f4fdec4bb1`) et `carte.mjs` 18 044 octets (`1bb3ad60e352536f269340b00f7938f4ecca71c2fb8f7fb4b51735741c43f769`). `ASSETS=4 MISMATCHES=0`, stderr vide, code `0`. Reçus : `logs/raw/publication-assets-20261215.stdout.txt`, `.stderr.txt` et `.exit.txt`.
+
+Deux appels initiaux du wrapper n’ont pas atteint Node.js : le chemin du répertoire de travail était mal recopié dans les appels d’outil et Windows a renvoyé `OpenError: Could not find a part of the path`. Aucun test n’a tourné pendant ces tentatives. Le même parcours a réussi depuis le répertoire correct; ce n’était pas une erreur applicative.
+
+La recette responsive locale aux dimensions 320×568, 390×844 et 844×390 avait déjà réussi avec tuiles fictives. Cela ne valide pas un téléphone physique. L’archive FINAL11 n’a pas été reconstruite.
