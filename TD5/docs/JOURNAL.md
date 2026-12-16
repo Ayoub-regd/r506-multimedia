@@ -715,6 +715,16 @@ Les sorties séparées des deux dernières recettes capturées sont dans `logs/r
 
 Les fichiers `ign-public-compare-20261216.stdout.txt`, `.stderr.txt` et `.exit.txt` gardent le reçu brut; ils restent locaux et ignorés par Git.
 
+## Commit et publication du correctif — 16 décembre 2026
+
+**Action autorisée.** La demande antérieure de mettre le dépôt GitHub à jour couvre cette correction. Prépublication : diff limité à TD5, recherche de motifs secrets/chemins privés sans correspondance; `.codex-attachments`, captures et logs bruts non ajoutés. Le favicon nécessaire, sous `TD5/assets/`, est inclus.
+
+**Commande et résultat Git.** `git commit -m "TD5 : corriger les fonds IGN hors couverture"` a créé `e1c322fb34b69d03f55b80188775e5e0b494261a` (16 fichiers). `git push origin main` a renvoyé `8bd38a9..e1c322f main -> main`; stderr vide, code `0`. `git status --short --untracked-files=no` est vide; `HEAD` et `origin/main` valent le SHA publié.
+
+**Déploiement.** Le workflow GitHub Pages nº 42, run `49699048776`, SHA `e1c322fb34b69d03f55b80188775e5e0b494261a`, est `completed/success`. Le contrôle public des sept ressources (HTML/CSS/JS/pages/favicon) donne HTTP 200 et correspondance SHA-256 exacte avec les fichiers locaux. Les tailles, empreintes et reçus bruts sont consignés dans `VALIDATION.md` et `COMMANDES.md`.
+
+**Contrôle utilisateur mobile simulé.** `node .\TD5\tests\lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' --essentiel` : code `0`, Chromium 159.0.8154.59, stderr vide. Recherche vocale, sélecteur cartographique près du plan, guide, recherche/routage simulés, GPS simulé et simulation locale vérifiés. Ce contrôle n’est pas un essai physique du S25. Reçu brut dans `logs/raw/pages-mobile-e1c322f-20261216.*`.
+
 ## Erreur de chemin dans un contrôle documentaire — 16 décembre 2026
 
 Une première lecture de statut a été lancée depuis un chemin de travail mal saisi. `Get-Content`, `git` et `rg` ont alors signalé respectivement des fichiers introuvables et l’absence de dépôt Git; aucune commande n’a écrit dans le dépôt. Le code de sortie de la première lecture PowerShell n’a pas été conservé; les invocations `git`/`rg` ont échoué avec le code `1`. Les mêmes vérifications, relancées depuis la racine correcte, ont réussi; `git diff --check` a renvoyé le code `0`. Aucun test applicatif n’a été relancé, car seul le journal a changé.

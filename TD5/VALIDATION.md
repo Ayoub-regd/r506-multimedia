@@ -421,6 +421,24 @@ Le dépôt contient le commit applicatif ci-dessus. Les fichiers de pièces join
 
 **Limite fonctionnelle restante.** À Pise, il n’existe pas d’orthophoto IGN à afficher; l’application conserve donc le plan mondial plutôt que de montrer une carte vide. En France, certaines tuiles peuvent différer en résolution ou être incomplètes malgré une réponse HTTP 200; la cause des variations observées n’est pas établie. Choisir le plan OSM reste le repli fiable si une image est absente ou illisible. Le code ne prétend pas rendre l’imagerie IGN mondiale.
 
-**Limite de validation matérielle et de publication.** Les vérifications sont locales et en émulation Chromium; aucun test physique S25 n’a été exécuté dans cette série. Ces changements ne sont pas publiés : la version GitHub Pages reste celle du dernier commit déjà déployé.
+**Limite de validation matérielle.** Les vérifications de cette série sont locales et en émulation Chromium; aucun essai physique S25 n’a été exécuté avec le correctif IGN.
 
-**Contrôle public effectué après cette correction.** Comparaison SHA-256 des octets de `carte.mjs` servi et local : HTTP `200`; distant `20 258` octets, SHA-256 `514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`; local `22 248` octets, SHA-256 `3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2`; correspondance exacte `False`. L’empreinte distante correspond à la ressource publiée antérieurement. Le site répond, mais la correction locale n’est pas encore accessible aux visiteurs. Aucun commit ni push n’a été fait.
+**Contrôle prépublication.** Avant le push, `carte.mjs` public était encore l’ancienne version (20 258 octets; SHA-256 `514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`) contre 22 248 octets localement. Le contrôle final de déploiement ci-dessous confirme que l’écart a été corrigé.
+
+## Déploiement vérifié après correction IGN — 16 décembre 2026
+
+Commit de code `e1c322fb34b69d03f55b80188775e5e0b494261a`, poussé sur `origin/main`. Le workflow `pages build and deployment`, exécution 42 ([résultat GitHub Actions](https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49699048776)), est terminé `success` pour ce SHA.
+
+Chaque ressource a répondu HTTP 200. La comparaison SHA-256 des octets locaux et publics est identique pour les sept fichiers :
+
+| Fichier | Octets | SHA-256 |
+|---|---:|---|
+| `index.html` | 11 402 | `93141d5a3af3f69d5b637019c796f8797638e3f5c34fef30107006204324d0a9` |
+| `navigator.css` | 14 341 | `6ded13192cbe7068e490c20bf1fa912476c6c4df182364169fd665e558c3def6` |
+| `app.js` | 56 653 | `62222c722ce4e0b913a2d76d8e72dff18a24360fae6f651f0399b54b9316f071` |
+| `carte.mjs` | 22 248 | `3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2` |
+| `monuments.html` | 4 011 | `7570304485a8dab77134b02654d2e926746b00c852129788134ecb8fd899131d` |
+| `monuments.js` | 13 810 | `8c5531d42ef705effe26ae0b5facba79fb988e7f7153c29962c04f2a521e6ee9` |
+| `assets/favicon.svg` | 396 | `751ddd6855f45c42aae6bfec3be6d402f388010fbd4c9c3b9077da0f2f8ce9f9` |
+
+Le parcours Playwright public mobile `node .\TD5\tests\lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' --essentiel` a réussi avec code `0`, Chromium 159.0.8154.59, stderr vide. Il confirme l’interface mobile, recherche vocale près du champ, sélecteur de fond près de la carte, guide, géolocalisation simulée et calcul piéton; les services et positions sont simulés. Reçu brut dans `logs/raw/pages-mobile-e1c322f-20261216.*`.

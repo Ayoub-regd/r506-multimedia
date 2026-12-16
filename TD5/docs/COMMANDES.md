@@ -722,3 +722,13 @@ $url='https://ayoub-regd.github.io/r506-multimedia/TD5/carte.mjs?audit=sha-20261
 
 Sortie utile : `Http=200`, `RemoteBytes=20258`, `LocalBytes=22248`, `RemoteSha256=514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`, `LocalSha256=3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2`, `ExactMatch=False`. Code de sortie `0`; aucune erreur d’exécution observée. Le serveur fournit les octets de l’ancienne version, pas ceux du fichier local.
 stdout, stderr et code de sortie conservés dans `logs/raw/ign-public-compare-20261216.stdout.txt`, `.stderr.txt` et `.exit.txt`; les fichiers sont ignorés par Git.
+
+## Publication finale des correctifs IGN — commit `e1c322f`
+
+**Push.** `git push origin main` — stdout : `8bd38a9..e1c322f main -> main`; stderr vide; code `0`. Le commit publié est `e1c322fb34b69d03f55b80188775e5e0b494261a` et ne contient que 16 fichiers de TD5.
+
+**Workflow.** `Invoke-RestMethod https://api.github.com/repos/Ayoub-regd/r506-multimedia/actions/runs?per_page=6` a retourné `TOTAL=43`; le plus récent est `pages build and deployment`, SHA `e1c322fb34b69d03f55b80188775e5e0b494261a`, `completed`, conclusion `success`. Run : https://github.com/Ayoub-regd/r506-multimedia/actions/runs/49699048776.
+
+**Comparaison des ressources publiées.** Pour chacune des URL sous `https://ayoub-regd.github.io/r506-multimedia/TD5/`, `HttpClient.GetAsync(url + '?audit=e1c322f')` a obtenu les octets publics, comparés par SHA-256 aux fichiers locaux. Résultat : HTTP 200 et `MATCH=True` pour `index.html`, `navigator.css`, `app.js`, `carte.mjs`, `monuments.html`, `monuments.js` et `assets/favicon.svg`. Les tailles et empreintes exactes figurent dans `VALIDATION.md`. Reçu brut : `logs/raw/pages-assets-e1c322f-20261216.stdout.txt`, `.stderr.txt`, `.exit.txt`; stderr vide; code `0`.
+
+**Recette mobile publique ciblée.** Commande : `node .\TD5\tests\lancer.mjs 'https://ayoub-regd.github.io/r506-multimedia/TD5/' --essentiel`. Entrée : site publié, Chromium 159.0.8154.59, viewport mobile et API/positions/routage simulés. Sortie : interface mobile, micro adjacent à la recherche, choix de fond près de la carte, guide pas à pas, recherche simulée sans injection, itinéraire piéton affichant géométrie/distance/durée, arrêt/redémarrage GPS et simulation locale vérifiés. Code `0`, stderr vide. Reçu brut : `logs/raw/pages-mobile-e1c322f-20261216.stdout.txt`, `.stderr.txt`, `.exit.txt`.
