@@ -1,5 +1,13 @@
 # État du projet
 
+## Actualisation locale — fonds de carte et requête favicon — 16 décembre 2026
+
+Les captures de la Tour de Pise montraient les vues satellite et hybride presque vides. Cause reproduite dans la configuration : Pise est hors de l’emprise déclarée pour l’orthophoto IGN, et le code masquait en même temps le fond vectoriel global. Les deux vues conservent maintenant le fond vectoriel sous l’imagerie; Leaflet conserve aussi le plan OSM sous l’imagerie IGN. Le fond mondial reste lisible hors couverture, sans promettre des photos IGN en Italie.
+
+Après correction, la recette Playwright de stabilisation vérifie les cinq vues, les marqueurs et le trajet; son WMTS est simulé. Une observation locale réelle a chargé douze tuiles IGN HTTP 200 à Paris. À Pise, aucune requête IGN n’a été faite, comme attendu hors couverture; le plan vectoriel et le repère restaient visibles. L’ancien état de chargement incomplet signalé à Paris n’a pas été mesuré de nouveau avec la même instrumentation, il reste donc une réserve. Le favicon manquant de la page monuments a été ajouté et son contrôle local a répondu HTTP 200 sans erreur.
+
+Le contrôle HTTP de la page publiée a répondu 200, mais son `carte.mjs` diffère exactement du fichier local : distant 20 258 octets, SHA-256 `514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`; local 22 248 octets, SHA-256 `3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2`. GitHub Pages sert la ressource antérieure; le correctif n’est pas encore accessible aux visiteurs. Les changements sont locaux, non commités et non poussés. Aucun essai S25 n’a été fait pour cette correction. Détails : `VALIDATION.md`, `docs/COMMANDES.md` et `docs/JOURNAL.md`.
+
 ## État de publication et essai S25 — 15 décembre 2026
 
 URL publique : https://ayoub-regd.github.io/r506-multimedia/TD5/. Le commit `f0c1c62c5bcbaef724c527c0de8fad67514a018e` a été poussé sur `origin/main`. GitHub Pages répond HTTP 200; douze fichiers (HTML, CSS, modules JavaScript, pages et modèle 3D) ont le même SHA-256 local et distant. La recette mobile publique Playwright passe avec code 0. Dans « Options », les commandes de boussole et de caméra apparaissent et sont activées en contexte HTTPS. Détails et empreintes dans `VALIDATION.md` et `docs/COMMANDES.md`.
@@ -133,3 +141,9 @@ Les modifications applicatives sont sur `origin/main` au commit `6fadcd8e4e5e507
 Une vérification anti-cache a confirmé HTTP 200 et l’identité des fichiers HTML, CSS, JavaScript et des quatre modèles GLB servis avec la version locale. Le site public a aussi passé un contrôle Playwright Chromium simulé au format mobile 390×844, sans erreur JavaScript. Ce test n’est pas un essai sur téléphone.
 
 À vérifier encore physiquement sur le Galaxy S25 : autorisation et précision GPS, capteur d’orientation, caméra arrière, libération du flux après fermeture, et reconnaissance vocale. La recette générale Playwright est documentée avec son blocage de bouton caméra; elle ne doit pas être présentée comme une réussite complète. Les détails et empreintes sont dans `VALIDATION.md` et `docs/COMMANDES.md`.
+
+## État après le diagnostic IGN — 16 décembre 2026
+
+La page monuments fonctionne avec la Tour de Pise en Satellite et Hybride MapLibre : hors de l’emprise IGN, le fond mondial reste lisible et le statut explique la couverture. Dans le cœur de la France testé à Paris, les tuiles demandées et le rendu stabilisé ont été observés; la qualité d’une tuile reste variable. Les sorties automatisées et les captures locales sont référencées dans `VALIDATION.md`, `docs/COMMANDES.md` et `docs/JOURNAL.md`.
+
+Les modifications sont locales, limitées à TD5. Aucun commit, push, déploiement GitHub Pages ou nouvel envoi Drive n’a été réalisé; cette correction n’est donc pas encore dans la version publique. Le `HEAD` et `origin/main` observés sont au commit `8bd38a9944f8205b2f5b11658d48abcaa79e0deb`. Les tests de carte sont en Chromium; les essais physiques des capteurs et de la caméra restent distincts et ne sont pas couverts par ce correctif cartographique.

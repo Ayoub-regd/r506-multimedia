@@ -677,3 +677,48 @@ Logs stdout/stderr : `logs/raw/ux-guide-demarrage-essentiel-final.*`, `ux-guide-
 | `assets/leaning-tower-of-pisa-light.glb` | 1 658 504 | `6d28ef13488734f13791125efd8968062f1cb8042083ab8c14a071cb778ac31f` |
 
 Les sorties réelles ont été observées dans la console de la session de publication; aucun journal brut n’a été ajouté au dépôt. L’état final de Git est contrôlé après l’ajout de cette entrée.
+
+### Diagnostic ciblé des fonds IGN et du favicon — 16 décembre 2026
+
+| Commande exacte | Entrée et stdout observés | stderr | Code |
+|---|---|---|---:|
+| `npm.cmd --prefix TD5/tests run test:finalisation` | 19/19 tests unitaires et groupes navigateur de finalisation réussis; aucune erreur de recette. | Vide | 0 |
+| `node .\TD5\tests\lancer.mjs --stabilisation` | MapLibre : départ manuel, étape, destination et itinéraire recalculé; cinq vues conservent le trajet; satellite/hybride conservent le fond vectoriel; changement de vue sans nouvel appel OSRM. Tuiles WMTS simulées. | Vide | 0 |
+| `node .\TD5\tests\lancer.mjs --essentiel` | Parcours essentiel de l’application, après ajout du favicon; tuiles OSM simulées. | Vide | 0 |
+| `node --check .\TD5\carte.mjs` | Syntaxe du module cartographique; stdout vide. | Vide | 0 |
+| `node --check .\TD5\app.js` | Syntaxe du contrôleur principal; stdout vide. | Vide | 0 |
+| `node --check .\TD5\monuments.js` | Syntaxe du contrôleur de monuments; stdout vide. | Vide | 0 |
+| `node --check .\TD5\tests\stabilisation.mjs` | Syntaxe du test de régression cartographique; stdout vide. | Vide | 0 |
+| `node --check .\TD5\tests\lancer.mjs` | Syntaxe du serveur de test; stdout vide. | Vide | 0 |
+| `git diff --check` | Vérification des espaces/fins de ligne des changements suivis; stdout vide. | Vide | 0 |
+
+**Régression d’intégration ajoutée après cette recette :** `node .\TD5\tests\lancer.mjs --monument-cible --maplibre` a terminé avec le code `0`. Dans la page monument de production, Chromium 159.0.8154.59 a sélectionné la Tour de Pise, puis Satellite et Hybride. Le statut indiquait « Hors couverture », le fond vectoriel et le libellé du monument restaient visibles et aucune requête `data.geopf.fr/wmts` n’a été émise. Sortie : `logs/raw/ign-fallback-monument-maplibre.stdout.txt`; stderr vide; code dans `ign-fallback-monument-maplibre.exit.txt`. Le test avait d’abord été essayé en viewport mobile, où le choix automatique Leaflet rendait le cas MapLibre non applicable; l’essai définitif utilise un viewport bureau et demande explicitement MapLibre.
+
+**Contrôle direct reproductible des services publics, faible volume :**
+
+| Commande exacte | stdout et captures | stderr | Code |
+|---|---|---|---:|
+| `node .\TD5\tests\cartographie-p0-reel.mjs --paris` | Chromium 159.0.8154.59, MapLibre 6.22.0; satellite/hybride visibles, route et repère préservés; 24 réponses WMTS HTTP 200; après stabilisation `styleLoaded=true`, `tilesLoaded=true`, `imageryLoaded=true`; `browserErrors=0`. Captures `p0-paris-desktop-satellite.png`, `p0-paris-desktop-hybrid.png`. | Vide | 0 |
+| `node .\TD5\tests\cartographie-p0-reel.mjs --pisa` | Satellite/hybride sans tuile IGN demandée; 109 couches de fond vectoriel visibles sur 111 avant les couches de test; route et destination conservées; `browserErrors=0`. Captures `p0-pisa-desktop-satellite.png`, `p0-pisa-desktop-hybrid.png`. | Vide | 0 |
+| `node --check .\TD5\tests\monuments-cibles.mjs` | Syntaxe du nouveau scénario d’intégration; stdout vide. | Vide | 0 |
+
+Les commandes P0 testent directement un petit banc MapLibre et utilisent les services externes à Paris seulement; le scénario d’intégration séparé confirme le contrôleur réel à Pise. Les sorties et réponses sont dans les fichiers `maplibre-ign-idle-paris.*`, `maplibre-ign-idle-pisa.*` et `ign-fallback-monument-maplibre.*` sous `logs/raw/`. Les PNG bruts sont locaux et ignorés par Git.
+
+**Réserve de données :** le contrôle stabilisé résout l’ancienne incertitude sur les indicateurs de chargement à Paris dans cette mesure. Une tuile d’image de qualité différente reste visible sur la capture parisienne malgré HTTP 200; la cause relève du contenu ou de la couverture renvoyée et n’est pas identifiée. L’application conserve le plan OSM comme solution de repli, mais ne peut pas réparer une tuile IGN qui répond sans image exploitable.
+
+**Contrôle HTTP du site publié après la correction locale — 16 décembre 2026.** Commande PowerShell exécutée :
+
+```powershell
+$base='https://ayoub-regd.github.io/r506-multimedia/TD5/'; $h=Invoke-WebRequest -Uri ($base + '?audit=20261216') -TimeoutSec 20; $j=Invoke-WebRequest -Uri ($base + 'carte.mjs?audit=20261216') -TimeoutSec 20; [pscustomobject]@{Http=$h.StatusCode; HtmlBytes=[Text.Encoding]::UTF8.GetByteCount($h.Content); CarteBytes=[Text.Encoding]::UTF8.GetByteCount($j.Content); BoundsConstant=($j.Content -match 'LIMITES_IGN'); HasVectorFallback=($j.Content -match 'fondVectorielVisible')} | Format-List
+```
+
+Entrées : URL publique et paramètre anti-cache `audit=20261216`. Sortie observée : `Http=200`, `HtmlBytes=11344`, `CarteBytes=20258`, `BoundsConstant=False`, `HasVectorFallback=False`. La ressource de travail contient ces marqueurs, la ressource publique ne les contient pas. Code de sortie `0`; aucune sortie d’erreur observée. Conclusion limitée : le site répond HTTP 200, mais ne sert pas la correction locale. Aucun commit ni push n’a été fait.
+
+**Comparaison exacte des ressources cartographiques — code de travail contre site public.** Commande PowerShell exécutée :
+
+```powershell
+$url='https://ayoub-regd.github.io/r506-multimedia/TD5/carte.mjs?audit=sha-20261216'; $client=[System.Net.Http.HttpClient]::new(); $response=$client.GetAsync($url).GetAwaiter().GetResult(); $response.EnsureSuccessStatusCode(); $remoteBytes=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(); $localBytes=[System.IO.File]::ReadAllBytes((Resolve-Path 'TD5\carte.mjs')); $sha=[System.Security.Cryptography.SHA256]::Create(); $remoteHash=[Convert]::ToHexString($sha.ComputeHash($remoteBytes)).ToLowerInvariant(); $localHash=[Convert]::ToHexString($sha.ComputeHash($localBytes)).ToLowerInvariant(); [pscustomobject]@{Http=[int]$response.StatusCode; RemoteBytes=$remoteBytes.Length; LocalBytes=$localBytes.Length; RemoteSha256=$remoteHash; LocalSha256=$localHash; ExactMatch=($remoteHash -eq $localHash)} | Format-List; $client.Dispose()
+```
+
+Sortie utile : `Http=200`, `RemoteBytes=20258`, `LocalBytes=22248`, `RemoteSha256=514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`, `LocalSha256=3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2`, `ExactMatch=False`. Code de sortie `0`; aucune erreur d’exécution observée. Le serveur fournit les octets de l’ancienne version, pas ceux du fichier local.
+stdout, stderr et code de sortie conservés dans `logs/raw/ign-public-compare-20261216.stdout.txt`, `.stderr.txt` et `.exit.txt`; les fichiers sont ignorés par Git.

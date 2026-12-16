@@ -101,7 +101,7 @@ async function initialiserCarteMonument() {
         $("choix-vue-monument").hidden = estLeaflet;
         $("statut-carte-monument").textContent = estLeaflet
             ? `Carte 2D · repère indicatif de ${selectionCourante.nom}.`
-            : `Repère indicatif de ${selectionCourante.nom}. Satellite, hybride et plan incliné sont expérimentaux; des tuiles IGN peuvent manquer.`;
+            : `Repère indicatif de ${selectionCourante.nom}. Les fonds IGN couvrent la France métropolitaine; le plan global reste visible hors couverture.`;
     } catch {
         $("choix-vue-monument").hidden = true;
         $("statut-carte-monument").textContent = "Carte indisponible. Le prototype 3D reste utilisable.";
@@ -232,7 +232,7 @@ function selectionnerMonument(monument) {
     carteMonument?.setView(point, 16);
     $("statut-carte-monument").textContent = carteMonument?.moteur.startsWith("Leaflet")
         ? `Carte 2D · repère indicatif de ${monument.nom}.`
-        : `Repère indicatif de ${monument.nom}; le modèle 3D n’est pas géoréférencé.`;
+        : `Repère indicatif de ${monument.nom}. Fonds IGN en France métropolitaine; le plan reste visible hors couverture. Le modèle 3D n’est pas géoréférencé.`;
     $("titre-carte-monument").textContent = `Localisation de ${monument.nom}`;
     $("description-carte-monument").textContent = `Repère indicatif à ${monument.lieu}. Le modèle 3D reste stylisé et n’est pas géoréférencé.`;
     $("titre-modele").textContent = `Aperçu 3D · ${monument.nom}`;
@@ -288,9 +288,11 @@ $("vue-monument").addEventListener("change", async () => {
         }
         return;
     }
-    $("statut-carte-monument").textContent = mode === "satellite" || mode === "hybride"
-        ? "Fond orthophotographique IGN expérimental; le repère est conservé, mais certaines tuiles peuvent manquer."
-        : "Repère du monument et attribution conservés sur la carte.";
+    $("statut-carte-monument").textContent = mode === "satellite"
+        ? "Satellite IGN en France métropolitaine. Hors couverture, le plan global reste visible."
+        : mode === "hybride"
+            ? "Vue hybride IGN et plan vectoriel en France métropolitaine. Hors couverture, le plan global reste visible."
+            : "Repère du monument et attribution conservés sur la carte.";
 });
 $("tourner-gauche").addEventListener("click", () => { if (camera) camera.alpha -= .28; });
 $("tourner-droite").addEventListener("click", () => { if (camera) camera.alpha += .28; });

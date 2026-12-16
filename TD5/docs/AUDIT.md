@@ -85,3 +85,17 @@ Un prototype isolé charge un GLB stylisé CC0 de Tour Eiffel dans Babylon.js. I
 ## Défauts historiques et état final
 
 Les échecs initiaux et le scénario avancé de réponse caméra différée sont conservés dans les sorties brutes locales, ignorées par Git. Le dernier échec de ce scénario provenait d’un indexage incorrect des pistes dans le test; le correctif du banc et la relance réussie sont consignés dans `JOURNAL.md`. Les résultats finaux après le dernier changement caméra doivent être confirmés par la recette finale décrite dans `../VALIDATION.md`.
+
+## Fonds satellite/hybride IGN — vérification ciblée du 16 décembre 2026
+
+**Gravité : moyenne.** Hors couverture IGN, les vues satellite/hybride pouvaient sembler vides et empêcher la lecture de la carte. Le défaut était reproductible autour de la Tour de Pise : l’emprise raster déclarée finit à 9.6° E, alors que le monument est vers 10.397° E; MapLibre n’émet pas de requête raster hors de l’emprise. Le code masquait aussi le fond vectoriel mondial en satellite et en hybride.
+
+**Correction.** Le fond vectoriel MapLibre reste dessiné derrière le raster, les libellés restent au-dessus en hybride, et les marqueurs/tracé restent au-dessus du satellite. La carte Leaflet garde le plan OSM chargé sous son overlay IGN. Les deux pages signalent que le fond IGN est limité à la France et que le plan global reste affiché hors couverture. Le changement de vue ne rappelle pas OSRM.
+
+**Preuve à jour.** `npm.cmd --prefix TD5/tests run test:finalisation` : code 0, 19/19 tests Node, parcours navigateur réussi et `PAGE_ERRORS=[]`; WMTS simulé. `node .\TD5\tests\lancer.mjs --monument-cible --maplibre` : code 0; la vraie page monuments sélectionne Pise, passe par Satellite et Hybride, conserve le fond et l’étiquette, affiche l’état hors couverture et n’envoie aucune requête WMTS. `node .\TD5\tests\cartographie-p0-reel.mjs --paris` : code 0, 24 tuiles HTTP 200 et états stabilisés `styleLoaded/tilesLoaded/imageryLoaded=true`; zéro erreur navigateur. `--pisa` : code 0, zéro tuile IGN demandée et OSM visible. Logs et captures détaillés dans `../logs/raw/` et `../VALIDATION.md`.
+
+**Limite restante.** Une tuile parisienne apparaît d’une résolution différente malgré HTTP 200; son contenu et sa cause exacte ne sont pas établis. La vérification confirme le chargement, pas une qualité uniforme des images IGN. À Pise, la couche IGN ne fournit pas d’imagerie : seule la vue vectorielle globale est garantie. Les contrôles sont en Chromium; aucun S25 physique n’a été utilisé. Les changements ne sont pas publiés.
+
+**Anomalie secondaire.** La page monuments demandait `/favicon.ico` et recevait 404. Le favicon SVG local a été ajouté; contrôle local HTTP 200 et aucune erreur de page/console.
+
+Les scripts P0 et les sorties séparées sont conservés dans `../logs/raw/` mais ignorés par Git; le test d’intégration couvre le contrôleur applicatif. Les tests réels ne prouvent pas la disponibilité permanente d’IGN. Aucun S25 physique n’a été utilisé; les changements ne sont pas publiés.

@@ -678,3 +678,43 @@ Les sorties séparées des deux dernières recettes capturées sont dans `logs/r
 **Contrôle public.** Un parcours Playwright Chromium simulant un téléphone 390×844 a ouvert le site, déroulé le guide, vérifié l’instruction de départ GPS, contrôlé la visibilité du microphone et du choix cartographique, puis agrandi et réduit la carte. Sortie observée `HTTP 200`, toutes les assertions réussies, zéro erreur JavaScript, code `0`. Cela ne teste pas le S25 physique. Les essais physiques du GPS, de la caméra, des capteurs et de la reconnaissance vocale restent nécessaires.
 
 **Réserve connue.** La recette générale locale reste arrêtée au scénario caméra parce que `#ouvrir-ar` est désactivé dans ce contexte Playwright. La recette essentielle et la responsive ont réussi, mais le contrôle public ci-dessus n’a pas prétendu valider caméra ou capteurs. Aucun fichier hors TD5 n’a été commité.
+
+## 16 décembre 2026 — diagnostic des vues satellite et hybride IGN
+
+**Objectif.** Corriger les vues montrées vides par l’utilisateur autour de la Tour de Pise, sans modifier TD1 à TD4 ni publier le changement.
+
+**Éléments observés et hypothèses.** Les captures affichent la Tour de Pise en Italie. Les sources MapLibre raster du projet ont l’emprise `[-5.2, 41.3, 9.6, 51.1]`; la longitude du monument est d’environ 10.397° E. Selon la spécification MapLibre, `bounds` borne les tuiles demandées. En outre, `setMode()` cachait le fond vectoriel mondial en satellite et ne conservait que les couches `symbol` en hybride. Ces deux éléments expliquent les captures : aucune tuile IGN hors emprise et aucun fond vectoriel de repli.
+
+**Choix et changements.** Pas de tentative d’étendre artificiellement l’emprise IGN en Italie. Une source publique française ne garantit pas des orthophotos en Italie. Les couches vectorielles MapLibre restent maintenant visibles sous l’imagerie; en hybride le raster est derrière la première couche d’étiquettes, en satellite il reste au-dessus du plan mais sous les repères et le trajet. Le repli Leaflet conserve également OSM sous les tuiles IGN. Le sélecteur et les messages indiquent la couverture France métropolitaine.
+
+**Fichiers modifiés.** `TD5/carte.mjs`, `TD5/app.js`, `TD5/index.html`, `TD5/monuments.js` et `TD5/monuments.html`. Les documents `TD5/docs/SOURCES.md`, `TD5/VALIDATION.md` et `TD5/docs/COMMANDES.md` consignent sources et preuves; aucun fichier TD1–TD4 n’est modifié.
+
+**Vérifications.** Documentation officielle consultée : spécification MapLibre des sources raster, guide WMTS et actualités IGN sur les emprises publiées; coordonnées croisées avec la fiche UNESCO de Piazza del Duomo. `npm.cmd --prefix TD5/tests run test:finalisation` a terminé en code 0 (19/19 tests unitaires). Après ajout de l’assertion sur le fond de repli, `node .\TD5\tests\lancer.mjs --stabilisation` a terminé en code 0; les cinq vues et le fond vectoriel visible en satellite/hybride sont testés, WMTS simulé. Après le correctif favicon, `node .\TD5\tests\lancer.mjs --essentiel` a terminé en code 0. Un contrôle navigateur temporaire a observé à Pise 0 requête IGN, fond vectoriel et repère visibles, zéro erreur page; à Paris, 12 réponses WMTS HTTP 200 et imagerie visible en satellite/hybride, zéro erreur page. Les scripts temporaires n’ont pas été conservés et leurs sorties séparées/code de sortie ne sont pas revendiqués; captures dans les chemins temporaires consignés dans `VALIDATION.md`. Le contrôle du favicon a vu HTTP 200 et aucune erreur HTTP/console/page, code 0. L’ancienne réserve Paris sur `tilesLoaded/imageryLoaded` n’a pas été remesurée et reste ouverte. Aucun smartphone réel, commit ni push n’a été effectué.
+
+## 16 décembre 2026 — validation finale ciblée des fonds IGN
+
+**Motif de la reprise.** La première exécution de `node .\TD5\tests\lancer.mjs --monument-cible --maplibre` utilisait le viewport mobile par défaut. Le choix automatique du moteur sélectionnait donc Leaflet et le nouveau contrôle MapLibre retournait `NON_APPLICABLE`; code 0, mais la régression visée n’était pas exercée. Le test a été renforcé avec une page dédiée en 1440×950 et le paramètre explicite `carte=maplibre`, sans modifier le comportement utilisateur.
+
+**Test d’intégration après correction du banc.** Commande exacte : `node .\TD5\tests\lancer.mjs --monument-cible --maplibre`. Entrée : sélection « Tour de Pise » dans la page monuments, puis choix Satellite et Hybride. Sortie : `FONDS_IGN_HORS_EMPRISE=PASS carte MapLibre et repère conservés à Pise en satellite/hybride; 0 requête IGN.` Les autres lignes indiquent le chargement du catalogue, `PAGE_ERRORS=[]`, et un rendu GLB actif unique. `stderr` vide, code de sortie `0`. Reçu brut : `logs/raw/ign-fallback-monument-maplibre.stdout.txt`, `.stderr.txt`, `.exit.txt` et `.command.txt`.
+
+**Contrôle direct P0, services réels à faible volume.** `node .\TD5\tests\cartographie-p0-reel.mjs --paris` : les quatre vues stabilisent `styleLoaded`, `tilesLoaded` et `imageryLoaded` à `true`; 24 réponses WMTS sont HTTP 200; zéro erreur navigateur; code `0`. `node .\TD5\tests\cartographie-p0-reel.mjs --pisa` : zéro requête IGN, fond vectoriel, route et repère visibles; zéro erreur navigateur; code `0`. Les stdout, stderr et codes sont enregistrés séparément sous `logs/raw/maplibre-ign-idle-paris.*` et `maplibre-ign-idle-pisa.*`. Les captures satellites/hybrides correspondantes sont également dans `logs/raw/` et exclues de Git.
+
+**Recette générale antérieure à ce cas de régression.** `npm.cmd --prefix TD5/tests run test:finalisation` : 19/19 tests Node, parcours navigateur complet défini par cette recette, `PAGE_ERRORS=[]`, stderr vide, code `0`. Sorties `logs/raw/maplibre-idle-test-finalisation.*`. Elle avait déjà couvert le contrôleur MapLibre et les cinq modes avec WMTS simulé; le test ciblé ci-dessus ajoute la couverture géographique Pise sur la vraie page monuments sans répéter la suite.
+
+**Constat restant.** L’ancienne mesure immédiate `tilesLoaded=false` à Paris n’est plus reproduite après l’attente de stabilité : le test direct attend les tuiles et transitions avant de lire l’état. Une tuile parisienne a une résolution ou une apparence distincte malgré HTTP 200; aucun diagnostic de contenu de tuile ne permet d’attribuer sa cause. À Pise, les photographies IGN ne sont pas disponibles; le plan vectoriel est la solution attendue.
+
+## Contrôle de la version publique après correction locale — 16 décembre 2026
+
+**Objectif.** Vérifier qu’un HTTP 200 correspond bien à la correction cartographique, et non à une ancienne page encore accessible.
+
+**Commande exacte.** `Invoke-WebRequest` vers `https://ayoub-regd.github.io/r506-multimedia/TD5/carte.mjs?audit=20261216-final`, puis lecture de l’index et recherche des marqueurs locaux dans les deux réponses.
+
+**Entrées et sorties.** Une comparaison des octets a donné HTTP 200; ressource distante : 20 258 octets, SHA-256 `514299cf800bc0c46befbe17638deff94342920a752050fa9d033ca4f041c237`; fichier local : 22 248 octets, SHA-256 `3d1b83e458fa5b05d8e3d68920990757c16843bf01e0e1796bf76e52c76ae7b2`; `ExactMatch=False`. L’index public avait répondu HTTP 200 et mesurait 11 344 octets lors du contrôle précédent.
+
+**Interprétation et statut.** GitHub Pages répond, mais sert le code antérieur à la correction locale. Aucun commit ni push n’a été effectué. Code de sortie `0`; aucune sortie d’erreur observée.
+
+Les fichiers `ign-public-compare-20261216.stdout.txt`, `.stderr.txt` et `.exit.txt` gardent le reçu brut; ils restent locaux et ignorés par Git.
+
+## Erreur de chemin dans un contrôle documentaire — 16 décembre 2026
+
+Une première lecture de statut a été lancée depuis un chemin de travail mal saisi. `Get-Content`, `git` et `rg` ont alors signalé respectivement des fichiers introuvables et l’absence de dépôt Git; aucune commande n’a écrit dans le dépôt. Le code de sortie de la première lecture PowerShell n’a pas été conservé; les invocations `git`/`rg` ont échoué avec le code `1`. Les mêmes vérifications, relancées depuis la racine correcte, ont réussi; `git diff --check` a renvoyé le code `0`. Aucun test applicatif n’a été relancé, car seul le journal a changé.

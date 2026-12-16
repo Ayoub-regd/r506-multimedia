@@ -400,8 +400,8 @@ function definirVuesCarte(moteur) {
     const leaflet = moteur.startsWith("Leaflet");
     const vues = leaflet
         ? [["plan", "Plan · OSM"], ["satellite", "Satellite · IGN (France)"], ["relief", "Relief · IGN"]]
-        : [["plan", "Plan · OSM"], ["satellite", "Satellite · IGN"], ["hybride", "Hybride · expérimental"],
-            ["relief", "Relief · IGN"], ["3d", "Vue inclinée · expérimentale"]];
+        : [["plan", "Plan · OSM"], ["satellite", "Satellite · IGN (France)"], ["hybride", "Hybride · IGN (France) · expérimental"],
+            ["relief", "Relief · IGN (France)"], ["3d", "Vue inclinée · expérimentale"]];
     $("vue-carte").replaceChildren(...vues.map(([valeur, libelle]) => {
         const option = document.createElement("option");
         option.value = valeur;
@@ -1057,18 +1057,21 @@ function connexion() {
         navigator.onLine ? "Navigateur en ligne." : "Navigateur hors connexion.");
 }
 
+let demandeVueCarte = 0;
 $("vue-carte").addEventListener("change", async () => {
     if (!carte) return;
+    const demande = ++demandeVueCarte;
     const mode = $("vue-carte").value;
     const disponible = await carte.setMode(mode);
+    if (demande !== demandeVueCarte) return;
     if (!disponible) {
         definirVuesCarte(carte.moteur);
         texte("statut-carte", "Cette vue est indisponible. Le plan est conservé.");
     } else {
         const messages = {
             plan: "Plan OSM. Le trajet, les points et la position restent visibles.",
-            satellite: "Photographies aériennes IGN. La couverture dépend de la zone.",
-            hybride: "Satellite IGN avec les noms de lieux. Vue expérimentale.",
+            satellite: "Photographies aériennes IGN en France métropolitaine. Hors couverture, le plan reste visible.",
+            hybride: "Orthophoto IGN et noms de lieux en France métropolitaine. Hors couverture, le plan reste visible.",
             relief: "Relief du terrain IGN superposé aux rues du plan OSM. Disponible en France métropolitaine.",
             "3d": "Vue inclinée expérimentale. Le plan 2D reste disponible.",
         };

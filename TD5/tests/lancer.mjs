@@ -19,6 +19,7 @@ const types = {
     ".js": "text/javascript; charset=utf-8",
     ".mjs": "text/javascript; charset=utf-8",
     ".glb": "model/gltf-binary",
+    ".svg": "image/svg+xml",
     ".txt": "text/plain; charset=utf-8",
 };
 const serveur = createServer(async (requete, reponse) => {

@@ -1,5 +1,6 @@
 const VERSION_MAPLIBRE = "6.22.0";
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const LIMITES_IGN = [-5.2, 41.3, 9.6, 51.1];
 const IGN_WMTS = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_0_19&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
 const IGN_RELIEF = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ELEVATION.SLOPES&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM_6_14&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
 const vide = () => ({ type: "FeatureCollection", features: [] });
@@ -80,6 +81,26 @@ function attendreChargement(map, delai = 18000) {
     });
 }
 
+function attendreRenduStable(map, sourceRequise = null, delai = 1800) {
+    const estStable = () => map.isStyleLoaded() && map.areTilesLoaded() && !map.isMoving()
+        && (!sourceRequise || map.isSourceLoaded(sourceRequise));
+    if (estStable()) return Promise.resolve(true);
+    return new Promise(resolve => {
+        let termine = false;
+        let timer;
+        const finir = stable => {
+            if (termine) return;
+            termine = true;
+            clearTimeout(timer);
+            map.off("idle", auRepos);
+            resolve(stable);
+        };
+        const auRepos = () => { if (estStable()) finir(true); };
+        map.on("idle", auRepos);
+        timer = setTimeout(() => finir(false), delai);
+    });
+}
+
 function creerControleurMapLibre(element, centre, journaliser, onSelection, maplibregl) {
     let map;
     try {
@@ -106,10 +127,10 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
     return attendreChargement(map).then(() => {
         const couchesBase = map.getStyle().layers.map(layer => layer.id);
         map.addSource("ar-orthophoto", { type: "raster", tiles: [IGN_WMTS], tileSize: 256,
-            minzoom: 0, maxzoom: 19, bounds: [-5.2, 41.3, 9.6, 51.1],
+            minzoom: 0, maxzoom: 19, bounds: LIMITES_IGN,
             attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
         map.addSource("ar-relief", { type: "raster", tiles: [IGN_RELIEF], tileSize: 256,
-            minzoom: 6, maxzoom: 14, bounds: [-5.2, 41.3, 9.6, 51.1],
+            minzoom: 6, maxzoom: 14, bounds: LIMITES_IGN,
             attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
         const premiereEtiquette = map.getStyle().layers.find(layer => layer.type === "symbol")?.id;
         map.addLayer({ id: "ar-orthophoto-layer", type: "raster", source: "ar-orthophoto",
@@ -186,18 +207,39 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
                 currentMode = mode;
                 const satellite = mode === "satellite" || mode === "hybride";
                 const relief = mode === "relief";
-                map.setLayoutProperty("ar-orthophoto-layer", "visibility", satellite ? "visible" : "none");
-                map.setLayoutProperty("ar-relief-layer", "visibility", relief ? "visible" : "none");
+                const definirVisibilite = (id, visible) => {
+                    if (!map.getLayer(id)) return;
+                    const valeur = visible ? "visible" : "none";
+                    if ((map.getLayoutProperty(id, "visibility") ?? "visible") !== valeur) {
+                        map.setLayoutProperty(id, "visibility", valeur);
+                    }
+                };
+                definirVisibilite("ar-orthophoto-layer", satellite);
+                definirVisibilite("ar-relief-layer", relief);
                 for (const id of couchesBase) {
                     if (!map.getLayer(id)) continue;
-                    const type = map.getLayer(id).type;
-                    const visible = id === "building-3d" ? mode === "3d" : mode === "plan" || mode === "3d" || relief
-                        || (mode === "hybride" && type === "symbol");
-                    map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+                    const visible = id === "building-3d" ? mode === "3d" : true;
+                    definirVisibilite(id, visible);
                 }
-                if (map.getLayer("building-3d")) map.setLayoutProperty("building-3d", "visibility", mode === "3d" ? "visible" : "none");
-                map.easeTo({ pitch: mode === "3d" ? 55 : 0, bearing: mode === "3d" ? 25 : 0, duration: 250 });
-                return raf().then(() => true);
+                const avant = mode === "satellite" ? "ar-route-shadow" : premiereEtiquette;
+                if (avant) {
+                    const couches = map.getStyle().layers.map(layer => layer.id);
+                    const indexRaster = couches.indexOf("ar-orthophoto-layer");
+                    const indexCible = couches.indexOf(avant);
+                    if (indexRaster !== indexCible - 1) map.moveLayer("ar-orthophoto-layer", avant);
+                }
+                const pitch = mode === "3d" ? 55 : 0;
+                const bearing = mode === "3d" ? 25 : 0;
+                if (map.getPitch() !== pitch || map.getBearing() !== bearing) {
+                    map.easeTo({ pitch, bearing, duration: 250 });
+                }
+                const centre = map.getCenter();
+                const sourceRequise = satellite && centre.lng >= LIMITES_IGN[0] && centre.lng <= LIMITES_IGN[2]
+                    && centre.lat >= LIMITES_IGN[1] && centre.lat <= LIMITES_IGN[3] ? "ar-orthophoto" : null;
+                return raf().then(() => attendreRenduStable(map, sourceRequise)).then(stable => {
+                    if (!stable) journaliser("MAP", "warn", "Le fond continue de charger après le délai d’attente.");
+                    return true;
+                });
             },
             async state() {
                 await raf();
@@ -210,6 +252,8 @@ function creerControleurMapLibre(element, centre, journaliser, onSelection, mapl
                 return { moteur: "MapLibre", zoom: map.getZoom(), vue: currentMode,
                     centre: { lat: map.getCenter().lat, lng: map.getCenter().lng },
                     orthophoto: map.getLayoutProperty("ar-orthophoto-layer", "visibility"),
+                    fondVectorielVisible: couchesBase.some(id => map.getLayer(id)?.type !== "background"
+                        && map.getLayoutProperty(id, "visibility") !== "none"),
                     relief: map.getLayoutProperty("ar-relief-layer", "visibility"),
                     routeVisible: map.getLayoutProperty("ar-route", "visibility") !== "none",
                     route: Boolean(currentRoute), routeDansCadre,
@@ -233,13 +277,13 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
     const fondPlan = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
+    const limitesIGN = L.latLngBounds([LIMITES_IGN[1], LIMITES_IGN[0]], [LIMITES_IGN[3], LIMITES_IGN[2]]);
     const fondSatellite = L.tileLayer(IGN_WMTS, { maxZoom: 19, maxNativeZoom: 19,
-        bounds: L.latLngBounds([41.3, -5.2], [51.1, 9.6]),
+        bounds: limitesIGN,
         attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
     const relief = L.tileLayer(IGN_RELIEF, { minZoom: 6, maxZoom: 19, maxNativeZoom: 14, opacity: 0.38,
-        bounds: L.latLngBounds([41.3, -5.2], [51.1, 9.6]),
+        bounds: limitesIGN,
         attribution: '© <a href="https://www.ign.fr/">IGN</a>' });
-    let fondActif = fondPlan;
     let couches = L.layerGroup().addTo(map);
     let currentRoute = null;
     let points = [];
@@ -282,12 +326,10 @@ function creerControleurLeaflet(element, centre, journaliser, onSelection) {
         resize() { map.invalidateSize({ pan: false }); },
         setMode(mode) {
             if (!["plan", "satellite", "relief"].includes(mode)) return Promise.resolve(false);
-            const nouveauFond = mode === "satellite" ? fondSatellite : fondPlan;
-            if (fondActif !== nouveauFond) {
-                if (map.hasLayer(fondActif)) map.removeLayer(fondActif);
-                fondActif = nouveauFond;
-                if (!map.hasLayer(fondActif)) map.addLayer(fondActif);
-            }
+            if (!map.hasLayer(fondPlan)) map.addLayer(fondPlan);
+            if (mode === "satellite") {
+                if (!map.hasLayer(fondSatellite)) map.addLayer(fondSatellite);
+            } else if (map.hasLayer(fondSatellite)) map.removeLayer(fondSatellite);
             if (mode === "relief") {
                 if (!map.hasLayer(relief)) map.addLayer(relief);
             } else if (map.hasLayer(relief)) {

@@ -168,7 +168,11 @@ export default async function verifierStabilisation(browser, base) {
             assert.equal(etat.route, true, `Itinéraire perdu dans la vue ${vue}.`);
             assert.equal(etat.routeVisible, true, `Couche du trajet masquée dans la vue ${vue}.`);
             assert.equal(etat.points, 3, `Les points intermédiaires sont perdus dans la vue ${vue}.`);
-            if (vue === "satellite" || vue === "hybride") assert.equal(etat.orthophoto, "visible");
+            if (vue === "satellite" || vue === "hybride") {
+                assert.equal(etat.orthophoto, "visible");
+                assert.equal(etat.fondVectorielVisible, true,
+                    `Le fond vectoriel mondial doit rester visible sous l’IGN dans la vue ${vue}.`);
+            }
             if (vue === "relief") assert.equal(etat.relief, "visible", "La couche officielle de relief IGN doit apparaître.");
             if (vue === "3d") assert.ok(etat.pitch >= 50, "La caméra doit être inclinée en vue 3D.");
             assert.equal(appelsRoutage, 2, "Changer le fond ne déclenche pas de requête OSRM.");

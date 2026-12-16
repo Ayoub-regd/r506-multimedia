@@ -6,7 +6,12 @@ import { chromium } from "playwright";
 const version = "6.22.0";
 const ville = process.argv.includes("--paris")
     ? { nom: "paris", centre: [2.29424, 48.858264], route: [[2.29424, 48.858264], [2.2928, 48.8594], [2.2961, 48.8602]] }
-    : { nom: "nice", centre: [7.2686, 43.6974], route: [[7.2686, 43.6974], [7.2700, 43.7000], [7.2619, 43.7044]] };
+    : process.argv.includes("--pisa")
+        ? { nom: "pisa", centre: [10.39639, 43.72306], route: [[10.39639, 43.72306], [10.3957, 43.7226], [10.3972, 43.7221]] }
+        : { nom: "nice", centre: [7.2686, 43.6974], route: [[7.2686, 43.6974], [7.2700, 43.7000], [7.2619, 43.7044]] };
+const ignBounds = [-5.2, 41.3, 9.6, 51.1];
+const insideIgn = ville.centre[0] >= ignBounds[0] && ville.centre[0] <= ignBounds[2]
+    && ville.centre[1] >= ignBounds[1] && ville.centre[1] <= ignBounds[3];
 const mobile = process.argv.includes("--mobile");
 const capturePrefix = `p0-${ville.nom}-${mobile ? "mobile" : "desktop"}`;
 const port = await new Promise((ok, fail) => {
@@ -25,6 +30,7 @@ const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <body><div id="map"></div><script type="module">
 import * as maplibregl from "https://unpkg.com/maplibre-gl@${version}/dist/maplibre-gl.mjs";
 const log = [];
+const insideIgn = ${JSON.stringify(insideIgn)};
 window.probe = {version:"${version}",supported:false,log,ready:false};
 let map;
 try {
@@ -52,26 +58,38 @@ map.once("load", () => {
  window.setMode = async mode => {
   const layers=map.getStyle().layers.filter(layer=>layer.id!=="ign-imagery"&&layer.id!=="probe-route"&&layer.id!=="probe-destination");
   for(const layer of layers){
-   const visible=mode==="plan"||mode==="3d" ? true : mode==="hybrid"&&layer.type==="symbol";
-   map.setLayoutProperty(layer.id,"visibility",visible?"visible":"none");
+   const visible=layer.id==="building-3d"?mode==="3d":true;
+   const next=visible?"visible":"none";
+   if((map.getLayoutProperty(layer.id,"visibility")??"visible")!==next) map.setLayoutProperty(layer.id,"visibility",next);
   }
-  map.setLayoutProperty("ign-imagery","visibility",["satellite","hybrid"].includes(mode)?"visible":"none");
+  const imageryVisibility=["satellite","hybrid"].includes(mode)?"visible":"none";
+  if(map.getLayoutProperty("ign-imagery","visibility")!==imageryVisibility) map.setLayoutProperty("ign-imagery","visibility",imageryVisibility);
+  const firstSymbol=layers.find(layer=>layer.type==="symbol");
+  const before=mode==="satellite"?"probe-route":firstSymbol?.id;
+  if(before){
+   const order=map.getStyle().layers.map(layer=>layer.id);
+   if(order.indexOf("ign-imagery")!==order.indexOf(before)-1) map.moveLayer("ign-imagery",before);
+  }
   const extrusion=map.getLayer("building-3d");
-  if(extrusion) map.setLayoutProperty("building-3d","visibility",mode==="3d"?"visible":"none");
-  map.jumpTo({pitch:mode==="3d"?55:0,bearing:mode==="3d"?25:0});
+  const targetExtrusion=mode==="3d"?"visible":"none";
+  if(extrusion&&map.getLayoutProperty("building-3d","visibility")!==targetExtrusion) map.setLayoutProperty("building-3d","visibility",targetExtrusion);
+  const pitch=mode==="3d"?55:0,bearing=mode==="3d"?25:0;
+  if(map.getPitch()!==pitch||map.getBearing()!==bearing) map.jumpTo({pitch,bearing});
   map.triggerRepaint();
-  await new Promise(resolve=>{
-   let termine=false;
-   const finir=()=>{if(termine)return;termine=true;clearTimeout(limite);resolve();};
-   const limite=setTimeout(finir,12000);
-   const verifier=()=>{
-    if(termine)return;
-    const imagerieRequise=["satellite","hybrid"].includes(mode);
-    if(map.isStyleLoaded()&&map.areTilesLoaded()&&(!imagerieRequise||map.isSourceLoaded("ign-ortho"))) finir();
-    else requestAnimationFrame(verifier);
-   };
-   verifier();
-  });
+  const imagerieRequise=insideIgn&&["satellite","hybrid"].includes(mode);
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const stable=()=>map.isStyleLoaded()&&map.areTilesLoaded()&&!map.isMoving()
+      &&(!imagerieRequise||map.isSourceLoaded("ign-ortho"));
+  if(!stable()){
+   await new Promise(resolve=>{
+    let termine=false;
+    let limite;
+    const finir=()=>{if(termine)return;termine=true;clearTimeout(limite);map.off("idle",verifier);resolve();};
+    const verifier=()=>{if(stable())finir();};
+    map.on("idle",verifier);
+    limite=setTimeout(finir,1800);
+   });
+  }
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   window.map=map;
   const baseLayers=map.getStyle().layers.filter(layer=>layer.id!=="ign-imagery"&&layer.id!=="probe-route"&&layer.id!=="probe-destination");
@@ -79,7 +97,7 @@ map.once("load", () => {
    route:!!map.getLayer("probe-route"),destination:!!map.getLayer("probe-destination"),
    imagery:map.getLayoutProperty("ign-imagery","visibility"),extrusion:extrusion?map.getLayoutProperty("building-3d","visibility"):null,
    buildingFeatures:extrusion?map.queryRenderedFeatures({layers:["building-3d"]}).length:null,
-   baseVisible:baseLayers.filter(layer=>map.getLayoutProperty(layer.id,"visibility")!=="none").length,
+    baseVisible:baseLayers.filter(layer=>layer.type!=="background"&&map.getLayoutProperty(layer.id,"visibility")!=="none").length,
    baseLayerCount:baseLayers.length,styleLoaded:map.isStyleLoaded(),tilesLoaded:map.areTilesLoaded(),imageryLoaded:map.isSourceLoaded("ign-ortho")};
  };
  window.probe.ready=true;
@@ -122,6 +140,14 @@ try {
             catch { /* Le résultat d'échec est rapporté plus bas avec les statuts réseau observés. */ }
         }
         await page.waitForTimeout(500);
+        const settled = await page.evaluate(() => ({
+            styleLoaded: map.isStyleLoaded(),
+            tilesLoaded: map.areTilesLoaded(),
+            imageryLoaded: map.isSourceLoaded("ign-ortho"),
+            imageryVisible: map.getLayoutProperty("ign-imagery", "visibility"),
+        }));
+        console.log("P0_SETTLED", mode, JSON.stringify(settled));
+        await page.screenshot({ path: resolve(import.meta.dirname, "../logs/raw/p0-" + ville.nom + "-" + mode + "-late.png") });
         assert.equal(state.route, true, `Itinéraire perdu dans ${mode}.`);
         assert.equal(state.destination, true, `Destination perdue dans ${mode}.`);
         assert.ok(Math.abs(state.center[0] - ville.centre[0]) < 0.0001 && Math.abs(state.center[1] - ville.centre[1]) < 0.0001,
@@ -130,10 +156,16 @@ try {
         if (mode === "3d") assert.equal(state.extrusion, "visible", "Bâtiments extrudés absents.");
         results.push(state);
     }
-    if (!imageryResponses.some(status => status >= 200 && status < 300)) {
+    if (!insideIgn) {
+        assert.equal(imageryResponses.length, 0,
+            "Une requête IGN est partie alors que le centre est hors emprise.");
+        assert.ok(results.filter(state => ["satellite", "hybrid"].includes(state.mode))
+            .every(state => state.baseVisible > 0), "Le fond vectoriel doit rester visible hors emprise IGN.");
+    }
+    if (insideIgn && !imageryResponses.some(status => status >= 200 && status < 300)) {
         await page.waitForTimeout(5000);
     }
-    assert.ok(imageryResponses.some(status => status >= 200 && status < 300),
+    if (insideIgn) assert.ok(imageryResponses.some(status => status >= 200 && status < 300),
         `Aucune tuile IGN chargée. Statuts: ${imageryResponses.join(",") || "aucune réponse"}`);
     assert.equal(errors.length, 0, `Erreurs navigateur: ${errors.join(" | ")}`);
     console.log(JSON.stringify({ city: ville.nom, browser: browser.version(), ...initial, views: results, ignResponses: imageryResponses, browserErrors: errors.length }));

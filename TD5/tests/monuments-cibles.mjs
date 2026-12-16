@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const modele = await readFile(resolve(import.meta.dirname, "../assets/eiffel-tower-light.glb"));
 
-async function ouvrirPage(browser, base, erreurs, viewport = { width: 390, height: 844 }) {
+async function ouvrirPage(browser, base, erreurs, viewport = { width: 390, height: 844 }, moteur = null) {
     const contexte = await browser.newContext({ viewport });
     await contexte.addInitScript(() => {
         let ongletMasque = false;
@@ -18,6 +18,7 @@ async function ouvrirPage(browser, base, erreurs, viewport = { width: 390, heigh
     page.on("pageerror", erreur => erreurs.push(erreur.message));
     const url = new URL("monuments.html", base);
     url.searchParams.set("test", "1");
+    if (moteur) url.searchParams.set("carte", moteur);
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     return { contexte, page };
 }
@@ -249,6 +250,49 @@ export default async function verifierMonumentsCibles(browser, base) {
             resultats.push(`MONUMENT_BUREAU=PASS disposition=${JSON.stringify(disposition)}`);
         } catch (erreur) {
             echecs.push(`Disposition monument sur ordinateur : ${erreur.message}`);
+        } finally {
+            await contexte.close();
+        }
+    }
+
+    {
+        const { contexte, page } = await ouvrirPage(browser, base, erreurs, { width: 1440, height: 950 }, "maplibre");
+        try {
+            await page.waitForFunction(() => window.testMonumentMapState
+                && document.querySelector("#carte-monument canvas, #carte-monument.leaflet-container, #carte-monument .leaflet-container"), null,
+            { timeout: 30000 });
+            const initial = await page.evaluate(() => window.testMonumentMapState());
+            if (initial.moteur !== "MapLibre") {
+                resultats.push("FONDS_IGN_HORS_EMPRISE=NON_APPLICABLE MapLibre/WebGL indisponible; secours Leaflet opérationnel.");
+            } else {
+                await choisirCatalogue(page, "Tour de Pise", "Tour de Pise · Pise", 43.72306, 10.39639);
+                const requetesIGN = [];
+                page.on("request", requete => {
+                    if (requete.url().startsWith("https://data.geopf.fr/wmts")) requetesIGN.push(requete.url());
+                });
+                for (const mode of ["satellite", "hybride"]) {
+                    await page.locator("#vue-monument").selectOption(mode);
+                    await page.waitForFunction(() => document.querySelector("#statut-carte-monument").textContent
+                        .includes("Hors couverture"));
+                    const etat = await page.evaluate(() => window.testMonumentMapState());
+                    assert.equal(etat.vue, mode);
+                    assert.equal(etat.orthophoto, "visible");
+                    assert.equal(etat.fondVectorielVisible, true,
+                        `Le fond mondial doit rester lisible à Pise en vue ${mode}.`);
+                    assert.ok(etat.labels.includes("Tour de Pise"),
+                        `Le repère du monument doit rester visible à Pise en vue ${mode}.`);
+                }
+                assert.deepEqual(requetesIGN, [], "Aucune tuile IGN ne doit être demandée à Pise, hors emprise.");
+                resultats.push("FONDS_IGN_HORS_EMPRISE=PASS carte MapLibre et repère conservés à Pise en satellite/hybride; 0 requête IGN.");
+            }
+        } catch (erreur) {
+            const etat = await page.evaluate(() => ({
+                statut: document.querySelector("#statut-carte-monument")?.textContent,
+                moteur: window.testMonumentMapState?.()?.moteur,
+                centre: window.testMonumentMapState?.()?.centre,
+                vue: window.testMonumentMapState?.()?.vue,
+            }));
+            echecs.push(`Fond IGN hors emprise à Pise : ${erreur.message}; état=${JSON.stringify(etat)}`);
         } finally {
             await contexte.close();
         }
